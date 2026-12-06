@@ -1,15 +1,28 @@
 """Kontrak API formal (Pydantic schemas) untuk VendorAI-Recommender."""
 
+from datetime import datetime
 from typing import Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 VendorCategory = Literal["Handuk", "Sajadah", "Hampers"]
 VendorStatus = Literal["existing", "baru"]
+DatabaseType = Literal["postgresql", "sqlite"]
+
+
+class HealthResponse(BaseModel):
+    """Status layanan backend dan informasi database aktif."""
+
+    status: str = Field(..., examples=["ok"])
+    mode: str = Field(..., examples=["mock"])
+    database_type: DatabaseType
+    total_vendors: int = Field(..., ge=0)
 
 
 class Vendor(BaseModel):
     """Representasi profil vendor pengadaan Firaza."""
+
+    model_config = ConfigDict(from_attributes=True)
 
     vendor_id: str = Field(..., examples=["VND-001"])
     nama: str = Field(..., examples=["PT Terry Loom Nusantara"])
@@ -23,6 +36,32 @@ class Vendor(BaseModel):
     lokasi: str = Field(..., examples=["Bandung"])
     status: VendorStatus = Field(..., description="Status kemitraan vendor: 'existing' atau 'baru'")
     keunggulan: list[str] = Field(default_factory=list, description="Daftar keunggulan utama vendor")
+
+
+class VendorCreateRequest(BaseModel):
+    """Payload untuk menambahkan vendor baru ke database katalog."""
+
+    vendor_id: Optional[str] = Field(
+        default=None,
+        description="Opsional; jika kosong akan dibuat otomatis oleh server (mis. VND-016)",
+    )
+    nama: str = Field(..., min_length=2, max_length=200)
+    kategori_produk: VendorCategory
+    deskripsi_singkat: str = Field(..., min_length=5)
+    harga_rata2: int = Field(..., gt=0)
+    min_order: int = Field(..., ge=1)
+    rating: float = Field(default=4.5, ge=0.0, le=5.0)
+    lead_time_hari: int = Field(..., ge=1)
+    jumlah_transaksi: int = Field(default=0, ge=0)
+    lokasi: str = Field(..., min_length=2, max_length=120)
+    status: VendorStatus = Field(default="baru")
+    keunggulan: list[str] = Field(default_factory=list)
+
+
+class VendorStatusUpdateRequest(BaseModel):
+    """Payload untuk memperbarui status vendor ('existing' atau 'baru')."""
+
+    status: VendorStatus
 
 
 class VendorListResponse(BaseModel):
@@ -107,3 +146,35 @@ class GenerateExplanationResponse(BaseModel):
     alasan_cocok: list[str]
     catatan_risiko: list[str]
     is_mock: bool = Field(default=True, description="True jika dihasilkan oleh layanan mock")
+
+
+class SearchHistoryItem(BaseModel):
+    """Satu entri riwayat pencarian pengadaan yang tersimpan di database."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kebutuhan_teks: str
+    kategori: Optional[str] = None
+    budget_maksimal: Optional[int] = None
+    max_lead_time_hari: Optional[int] = None
+    jumlah_kebutuhan: Optional[int] = None
+    total_found: int = 0
+    top_vendor_nama: Optional[str] = None
+    top_match_score: Optional[float] = None
+    created_at: datetime
+
+
+class SearchHistoryListResponse(BaseModel):
+    """Response daftar riwayat pencarian terakhir."""
+
+    history: list[SearchHistoryItem]
+    total: int = Field(..., ge=0)
+
+
+class DeleteResponse(BaseModel):
+    """Response standar untuk penghapusan item."""
+
+    deleted: bool
+    id: int
+    message: str

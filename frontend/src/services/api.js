@@ -109,3 +109,39 @@ export function generateVendorExplanation({
     }),
   })
 }
+
+/**
+ * Tambah vendor baru ke katalog database (POST /api/vendors).
+ */
+export function createVendor(payload) {
+  return requestJson('/api/vendors', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+/**
+ * Ubah status vendor ('baru' <-> 'existing') secara permanen di database (PATCH /api/vendors/{id}/status).
+ */
+export function updateVendorStatus(vendorId, status) {
+  return requestJson(`/api/vendors/${encodeURIComponent(vendorId)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  })
+}
+
+/**
+ * Ambil 10 riwayat pencarian rekomendasi terbaru (GET /api/history).
+ */
+export function fetchSearchHistory() {
+  return requestJson('/api/history', { method: 'GET' })
+}
+
+/**
+ * Hapus satu item riwayat pencarian berdasarkan ID (DELETE /api/history/{id}).
+ */
+export function deleteSearchHistory(historyId) {
+  return requestJson(`/api/history/${encodeURIComponent(historyId)}`, {
+    method: 'DELETE',
+  })
+}

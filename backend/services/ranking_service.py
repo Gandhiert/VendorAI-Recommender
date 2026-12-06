@@ -177,23 +177,32 @@ def load_mock_vendors() -> list[Vendor]:
     return [Vendor.model_validate(item) for item in raw_data]
 
 
-def get_vendors(
+def filter_vendors(
+    vendors: list[Vendor],
     status: Optional[str] = None,
     kategori: Optional[str] = None,
 ) -> list[Vendor]:
-    """Mengambil daftar vendor dengan filter opsional status dan kategori."""
-    vendors = load_mock_vendors()
+    """Memfilter daftar vendor di memori berdasarkan status dan kategori opsional."""
+    filtered = vendors
 
     if status and status.strip():
         normalized_status = status.strip().lower()
-        vendors = [v for v in vendors if v.status.lower() == normalized_status]
+        filtered = [v for v in filtered if v.status.lower() == normalized_status]
 
     if kategori and kategori.strip():
         normalized_kategori = kategori.strip().lower()
         if normalized_kategori not in {"semua", "all"}:
-            vendors = [v for v in vendors if v.kategori_produk.lower() == normalized_kategori]
+            filtered = [v for v in filtered if v.kategori_produk.lower() == normalized_kategori]
 
-    return vendors
+    return filtered
+
+
+def get_vendors(
+    status: Optional[str] = None,
+    kategori: Optional[str] = None,
+) -> list[Vendor]:
+    """Mengambil daftar vendor dari mock_vendors.json dengan filter opsional."""
+    return filter_vendors(load_mock_vendors(), status=status, kategori=kategori)
 
 
 def _build_catalog_vocabulary(vendors: list[Vendor]) -> list[str]:
@@ -398,10 +407,12 @@ def _filter_by_constraints(
 def rank_vendors(
     request: RecommendationRequest,
     target_status: VendorStatus = "existing",
+    vendors: Optional[list[Vendor]] = None,
 ) -> RecommendationResponse:
     # TODO [DATA SCIENCE]: Ganti logika di fungsi ini dengan model ML ranking tanpa mengubah format input & output.
     """Memfilter dan meranking vendor sesuai kebutuhan pengadaan user."""
-    all_status_vendors = get_vendors(status=target_status)
+    source_vendors = vendors if vendors is not None else load_mock_vendors()
+    all_status_vendors = filter_vendors(source_vendors, status=target_status)
     vocabulary = _build_catalog_vocabulary(all_status_vendors)
 
     explicit_category = (
@@ -415,7 +426,11 @@ def rank_vendors(
     effective_category = explicit_category or detected_category
     auto_filtered_category = explicit_category is None and detected_category is not None
 
-    candidates = get_vendors(status=target_status, kategori=effective_category)
+    candidates = filter_vendors(
+        all_status_vendors,
+        status=target_status,
+        kategori=effective_category,
+    )
     label_status = "vendor existing" if target_status == "existing" else "kandidat vendor baru"
 
     if not candidates:

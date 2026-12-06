@@ -3,12 +3,14 @@ import {
   Check,
   Clock,
   History,
+  Loader2,
   MapPin,
   Package,
   Scale,
   Sparkles,
   Star,
   Tag,
+  UserCheck,
 } from 'lucide-react'
 import { formatRupiah, getScoreTheme } from '../utils/formatters'
 
@@ -24,8 +26,10 @@ export default function VendorCard({
   rank,
   isSelectedForCompare,
   compareLimitReached,
+  isPromoting = false,
   onToggleCompare,
   onOpenExplanation,
+  onPromoteVendor,
 }) {
   const { vendor, match_score, score_breakdown } = rankedItem
   const scoreTheme = getScoreTheme(match_score)
@@ -240,14 +244,37 @@ export default function VendorCard({
               : 'Bandingkan'}
         </button>
 
-        <button
-          type="button"
-          onClick={() => onOpenExplanation(rankedItem)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 sm:text-sm"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
-          Kenapa Direkomendasikan?
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {isNewVendor && onPromoteVendor && (
+            <button
+              type="button"
+              disabled={isPromoting}
+              onClick={() => onPromoteVendor(vendor)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-600 bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-60 sm:text-sm"
+            >
+              {isPromoting ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Menyimpan...
+                </>
+              ) : (
+                <>
+                  <UserCheck className="h-3.5 w-3.5" />
+                  Simpan ke Vendor Existing
+                </>
+              )}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onOpenExplanation(rankedItem)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 sm:text-sm"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
+            Kenapa Direkomendasikan?
+          </button>
+        </div>
       </div>
     </article>
   )

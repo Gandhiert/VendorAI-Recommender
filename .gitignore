@@ -2,4 +2,11 @@ node_modules/
 dist/
 venv/
 __pycache__/
+*.pyc
 .env
+backend/.env
+frontend/.env
+*.db
+*.sqlite
+*.sqlite3
+vendor_ai.db

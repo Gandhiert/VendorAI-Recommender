@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertCircle,
+  CheckCircle2,
   Compass,
   Info,
   Loader2,
@@ -9,19 +10,25 @@ import {
   SearchX,
   Sparkles,
   Terminal,
+  X,
 } from 'lucide-react'
+import AddVendorModal from './components/AddVendorModal'
 import CompareBar from './components/CompareBar'
 import CompareModal from './components/CompareModal'
 import ExplanationDrawer from './components/ExplanationDrawer'
 import Header from './components/Header'
 import ProcurementForm from './components/ProcurementForm'
+import SearchHistory from './components/SearchHistory'
 import VendorCard from './components/VendorCard'
 import VendorSkeleton from './components/VendorSkeleton'
 import {
   checkBackendHealth,
+  deleteSearchHistory,
   discoverNewVendors,
   fetchRecommendations,
+  fetchSearchHistory,
   generateVendorExplanation,
+  updateVendorStatus,
 } from './services/api'
 import { buildRecommendationPayload } from './utils/formatters'
 
@@ -37,6 +44,9 @@ const MAX_COMPARE_VENDORS = 3
 
 export default function App() {
   const [backendStatus, setBackendStatus] = useState('checking')
+  const [databaseType, setDatabaseType] = useState(null)
+  const [totalVendors, setTotalVendors] = useState(null)
+
   const [formState, setFormState] = useState(INITIAL_FORM_STATE)
   const [lastPayload, setLastPayload] = useState(null)
 
@@ -52,6 +62,18 @@ export default function App() {
   const [discoverError, setDiscoverError] = useState(null)
   const [discoverData, setDiscoverData] = useState(null)
 
+  // State riwayat pencarian
+  const [historyItems, setHistoryItems] = useState([])
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false)
+  const [deletingHistoryId, setDeletingHistoryId] = useState(null)
+
+  // State tambah vendor & promosi kandidat baru -> existing
+  const [isAddVendorOpen, setIsAddVendorOpen] = useState(false)
+  const [promotingVendorId, setPromotingVendorId] = useState(null)
+
+  // Toast notifikasi aksi database
+  const [toast, setToast] = useState(null)
+
   // State perbandingan vendor (maksimal 3)
   const [compareItems, setCompareItems] = useState([])
   const [isCompareOpen, setIsCompareOpen] = useState(false)
@@ -66,26 +88,70 @@ export default function App() {
   })
 
   const discoverSectionRef = useRef(null)
+  const toastTimerRef = useRef(null)
+
+  const showToast = useCallback((type, message) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current)
+    }
+    setToast({ type, message })
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null)
+    }, 4500)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    }
+  }, [])
+
+  const loadHistory = useCallback(async () => {
+    setIsLoadingHistory(true)
+    try {
+      const res = await fetchSearchHistory()
+      setHistoryItems(res.history || [])
+    } catch {
+      // Abaikan jika backend belum aktif
+    } finally {
+      setIsLoadingHistory(false)
+    }
+  }, [])
 
   const verifyHealth = useCallback(async () => {
     setBackendStatus('checking')
     try {
-      await checkBackendHealth()
+      const info = await checkBackendHealth()
       setBackendStatus('online')
+      setDatabaseType(info.database_type || null)
+      setTotalVendors(typeof info.total_vendors === 'number' ? info.total_vendors : null)
+      loadHistory()
     } catch {
       setBackendStatus('offline')
+      setDatabaseType(null)
+      setTotalVendors(null)
     }
-  }, [])
+  }, [loadHistory])
 
   useEffect(() => {
     let isMounted = true
     checkBackendHealth()
-      .then(() => {
-        if (isMounted) setBackendStatus('online')
+      .then((info) => {
+        if (!isMounted) return
+        setBackendStatus('online')
+        setDatabaseType(info.database_type || null)
+        setTotalVendors(typeof info.total_vendors === 'number' ? info.total_vendors : null)
+        return fetchSearchHistory()
+      })
+      .then((historyRes) => {
+        if (isMounted && historyRes?.history) {
+          setHistoryItems(historyRes.history)
+        }
       })
       .catch(() => {
         if (isMounted) setBackendStatus('offline')
       })
+
     return () => {
       isMounted = false
     }
@@ -112,8 +178,8 @@ export default function App() {
     setIsCompareOpen(false)
   }
 
-  const handleSearchRecommendations = async () => {
-    const payload = buildRecommendationPayload(formState)
+  const executeRecommendationSearch = async (targetFormState) => {
+    const payload = buildRecommendationPayload(targetFormState)
     if (!payload.kebutuhan_teks) return
 
     setHasSearched(true)
@@ -132,6 +198,7 @@ export default function App() {
       const response = await fetchRecommendations(payload)
       setRecData(response)
       setBackendStatus('online')
+      loadHistory()
     } catch (err) {
       setRecData(null)
       setRecError(err.message || 'Gagal memuat rekomendasi vendor.')
@@ -140,6 +207,35 @@ export default function App() {
       }
     } finally {
       setIsLoadingRecs(false)
+    }
+  }
+
+  const handleSearchRecommendations = () => {
+    executeRecommendationSearch(formState)
+  }
+
+  const handleSelectHistoryItem = (item) => {
+    const nextFormState = {
+      kebutuhan_teks: item.kebutuhan_teks || '',
+      kategori: item.kategori || 'Semua',
+      budget_maksimal: item.budget_maksimal ? String(item.budget_maksimal) : '',
+      max_lead_time_hari: item.max_lead_time_hari ? String(item.max_lead_time_hari) : '',
+      jumlah_kebutuhan: item.jumlah_kebutuhan ? String(item.jumlah_kebutuhan) : '',
+    }
+    setFormState(nextFormState)
+    executeRecommendationSearch(nextFormState)
+  }
+
+  const handleDeleteHistoryItem = async (historyId) => {
+    setDeletingHistoryId(historyId)
+    try {
+      await deleteSearchHistory(historyId)
+      setHistoryItems((prev) => prev.filter((item) => item.id !== historyId))
+      showToast('success', 'Riwayat pencarian berhasil dihapus.')
+    } catch (err) {
+      showToast('error', err.message || 'Gagal menghapus riwayat pencarian.')
+    } finally {
+      setDeletingHistoryId(null)
     }
   }
 
@@ -169,6 +265,65 @@ export default function App() {
       }
     } finally {
       setIsLoadingDiscover(false)
+    }
+  }
+
+  const handleVendorCreated = (createdVendor) => {
+    setTotalVendors((prev) => (typeof prev === 'number' ? prev + 1 : prev))
+    showToast(
+      'success',
+      `Vendor "${createdVendor.nama}" (${createdVendor.vendor_id}) berhasil ditambahkan ke database.`
+    )
+    // Jika user sedang melihat hasil pencarian, segarkan secara otomatis
+    if (hasSearched && lastPayload) {
+      executeRecommendationSearch(formState)
+    }
+  }
+
+  const handlePromoteVendor = async (vendor) => {
+    setPromotingVendorId(vendor.vendor_id)
+    try {
+      const updatedVendor = await updateVendorStatus(vendor.vendor_id, 'existing')
+
+      // Perbarui status vendor secara langsung di seluruh state UI yang aktif
+      const patchRankedList = (data) => {
+        if (!data?.recommendations) return data
+        return {
+          ...data,
+          recommendations: data.recommendations.map((item) =>
+            item.vendor.vendor_id === updatedVendor.vendor_id
+              ? { ...item, vendor: updatedVendor }
+              : item
+          ),
+        }
+      }
+
+      setDiscoverData((prev) => patchRankedList(prev))
+      setRecData((prev) => patchRankedList(prev))
+      setCompareItems((prev) =>
+        prev.map((item) =>
+          item.vendor.vendor_id === updatedVendor.vendor_id
+            ? { ...item, vendor: updatedVendor }
+            : item
+        )
+      )
+      setExplanationState((prev) =>
+        prev.rankedItem?.vendor.vendor_id === updatedVendor.vendor_id
+          ? {
+              ...prev,
+              rankedItem: { ...prev.rankedItem, vendor: updatedVendor },
+            }
+          : prev
+      )
+
+      showToast(
+        'success',
+        `"${updatedVendor.nama}" kini permanen disimpan sebagai Vendor Existing di database.`
+      )
+    } catch (err) {
+      showToast('error', err.message || 'Gagal memperbarui status vendor.')
+    } finally {
+      setPromotingVendorId(null)
     }
   }
 
@@ -250,7 +405,43 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <Header backendStatus={backendStatus} />
+      <Header
+        backendStatus={backendStatus}
+        databaseType={databaseType}
+        totalVendors={totalVendors}
+        onOpenAddVendor={() => setIsAddVendorOpen(true)}
+      />
+
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed right-4 top-20 z-50 max-w-md">
+          <div
+            role="status"
+            className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-lg ${
+              toast.type === 'error'
+                ? 'border-rose-200 bg-rose-50 text-rose-900'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-950'
+            }`}
+          >
+            {toast.type === 'error' ? (
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            ) : (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            )}
+            <span className="flex-1 text-xs font-medium leading-relaxed sm:text-sm">
+              {toast.message}
+            </span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="Tutup notifikasi"
+              className="rounded p-0.5 opacity-60 transition hover:opacity-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <main
         className={`mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 ${
@@ -294,6 +485,15 @@ export default function App() {
           onReset={handleResetForm}
           onSubmit={handleSearchRecommendations}
           isLoading={isLoadingRecs}
+        />
+
+        {/* Panel Riwayat Pencarian Terakhir */}
+        <SearchHistory
+          historyItems={historyItems}
+          isLoading={isLoadingHistory}
+          deletingId={deletingHistoryId}
+          onSelectHistory={handleSelectHistoryItem}
+          onDeleteHistory={handleDeleteHistoryItem}
         />
 
         {/* Panduan Awal Sebelum Pencarian */}
@@ -424,8 +624,10 @@ export default function App() {
                       rank={idx + 1}
                       isSelectedForCompare={isVendorSelected(item.vendor.vendor_id)}
                       compareLimitReached={compareLimitReached}
+                      isPromoting={promotingVendorId === item.vendor.vendor_id}
                       onToggleCompare={handleToggleCompare}
                       onOpenExplanation={requestExplanationForItem}
+                      onPromoteVendor={handlePromoteVendor}
                     />
                   ))}
                 </div>
@@ -501,8 +703,8 @@ export default function App() {
 
               <div className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-1.5 text-xs text-indigo-800">
                 <Info className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                Kandidat baru memiliki 0 transaksi historis &mdash; disarankan uji sampel
-                terlebih dahulu.
+                Kandidat baru memiliki 0 transaksi historis &mdash; klik &ldquo;Simpan ke
+                Vendor Existing&rdquo; untuk menyetujuinya secara permanen.
               </div>
             </div>
 
@@ -552,8 +754,10 @@ export default function App() {
                       rank={idx + 1}
                       isSelectedForCompare={isVendorSelected(item.vendor.vendor_id)}
                       compareLimitReached={compareLimitReached}
+                      isPromoting={promotingVendorId === item.vendor.vendor_id}
                       onToggleCompare={handleToggleCompare}
                       onOpenExplanation={requestExplanationForItem}
+                      onPromoteVendor={handlePromoteVendor}
                     />
                   ))}
                 </div>
@@ -561,6 +765,13 @@ export default function App() {
           </section>
         )}
       </main>
+
+      {/* Modal Tambah Vendor Baru */}
+      <AddVendorModal
+        isOpen={isAddVendorOpen}
+        onClose={() => setIsAddVendorOpen(false)}
+        onVendorCreated={handleVendorCreated}
+      />
 
       {/* Floating Bar Bandingkan Vendor */}
       <CompareBar
