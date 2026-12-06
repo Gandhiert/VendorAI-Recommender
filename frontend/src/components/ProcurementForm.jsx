@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   Clock,
   Layers,
   Loader2,
@@ -8,7 +9,11 @@ import {
   Sparkles,
   Wallet,
 } from 'lucide-react'
-import { CATEGORIES, QUICK_EXAMPLES } from '../utils/formatters'
+import {
+  CATEGORIES,
+  QUICK_EXAMPLES,
+  detectCategoryFromText,
+} from '../utils/formatters'
 
 export default function ProcurementForm({
   formState,
@@ -19,6 +24,11 @@ export default function ProcurementForm({
   isLoading,
 }) {
   const canSubmit = formState.kebutuhan_teks.trim().length > 0 && !isLoading
+  const detectedCategory = detectCategoryFromText(formState.kebutuhan_teks)
+  const hasCategoryMismatch =
+    Boolean(detectedCategory) &&
+    formState.kategori !== 'Semua' &&
+    formState.kategori !== detectedCategory
 
   const handleSubmit = (event) => {
     event.preventDefault()
@@ -124,6 +134,38 @@ export default function ProcurementForm({
               )
             })}
           </div>
+
+          {hasCategoryMismatch && (
+            <div
+              role="status"
+              className="mt-3 flex flex-col justify-between gap-2.5 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs text-amber-950 sm:flex-row sm:items-center"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <span>
+                  Deskripsi kebutuhan Anda tampak mengarah ke kategori{' '}
+                  <strong>{detectedCategory}</strong>, sementara filter kategori saat ini
+                  masih <strong>{formState.kategori}</strong>.
+                </span>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onChangeField('kategori', detectedCategory)}
+                  className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
+                >
+                  Ubah ke {detectedCategory}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeField('kategori', 'Semua')}
+                  className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+                >
+                  Ubah ke Semua
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Parameter Numerik */}

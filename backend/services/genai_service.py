@@ -13,13 +13,13 @@ try:
         GenerateExplanationRequest,
         GenerateExplanationResponse,
     )
-    from backend.services.ranking_service import STOPWORDS_ID
+    from backend.services.ranking_service import normalize_keywords
 except ImportError:
     from schemas import (
         GenerateExplanationRequest,
         GenerateExplanationResponse,
     )
-    from services.ranking_service import STOPWORDS_ID
+    from services.ranking_service import normalize_keywords
 
 
 def _format_idr(amount: int) -> str:
@@ -28,13 +28,10 @@ def _format_idr(amount: int) -> str:
 
 
 def _find_matched_keywords(kebutuhan_teks: str, vendor_text: str) -> list[str]:
-    tokens = re.findall(r"[a-zA-Z0-9]+", kebutuhan_teks.lower())
     searchable = vendor_text.lower()
-    matched: list[str] = []
-    for token in tokens:
-        if len(token) >= 3 and token not in STOPWORDS_ID and token in searchable and token not in matched:
-            matched.append(token)
-    return matched
+    vendor_tokens = sorted(set(re.findall(r"[a-zA-Z0-9]+", searchable)))
+    normalized_tokens = normalize_keywords(kebutuhan_teks, vocabulary=vendor_tokens)
+    return [token for token in normalized_tokens if token in searchable]
 
 
 def generate_vendor_explanation(

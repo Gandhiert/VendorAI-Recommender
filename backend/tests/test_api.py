@@ -264,6 +264,36 @@ class TestVendorAIBackendAPI(unittest.TestCase):
         self.assertIn("kandidat baru", joined_risks)
         self.assertTrue(risk_data["is_mock"])
 
+    def test_typo_sejadah_auto_detects_sajadah_when_kategori_none(self) -> None:
+        body = {
+            "kebutuhan_teks": "butuh sejadah travel",
+            "kategori": None,
+        }
+        resp = requests.post(f"{self.base_url}/api/recommendations", json=body, timeout=5)
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+
+        self.assertGreater(data["total_found"], 0)
+        top_vendor = data["recommendations"][0]["vendor"]
+        self.assertEqual(top_vendor["kategori_produk"], "Sajadah")
+        self.assertIn("travel", top_vendor["nama"].lower() + " " + top_vendor["deskripsi_singkat"].lower())
+        for item in data["recommendations"]:
+            self.assertEqual(item["vendor"]["kategori_produk"], "Sajadah")
+        self.assertIn("Sajadah", data["message"])
+
+    def test_typo_and_contextual_handuk_untuk_hampers(self) -> None:
+        body = {
+            "kebutuhan_teks": "butuh hnduk katun bordri untuk hampers lebaran",
+            "kategori": None,
+        }
+        resp = requests.post(f"{self.base_url}/api/recommendations", json=body, timeout=5)
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+
+        self.assertGreater(data["total_found"], 0)
+        # Produk utama adalah Handuk meskipun ada kata 'hampers' sebagai konteks acara
+        self.assertEqual(data["recommendations"][0]["vendor"]["kategori_produk"], "Handuk")
+
     def test_cors_allows_vite_frontend_origin(self) -> None:
         resp = requests.options(
             f"{self.base_url}/api/recommendations",

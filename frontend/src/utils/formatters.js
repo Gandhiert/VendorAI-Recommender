@@ -85,6 +85,86 @@ export function getScoreTheme(score) {
 }
 
 /**
+ * Deteksi kategori dominan dari deskripsi kebutuhan untuk memberi peringatan
+ * ramah jika filter kategori yang aktif tampak bertolak belakang dengan teks.
+ */
+const CATEGORY_TEXT_TRIGGERS = {
+  Handuk: {
+    handuk: 3,
+    anduk: 3,
+    hnduk: 3,
+    handukk: 3,
+    towel: 3,
+    towels: 3,
+    terry: 2,
+    gsm: 2,
+    microfiber: 2,
+    combed: 2,
+  },
+  Sajadah: {
+    sajadah: 3,
+    sejadah: 3,
+    sajaddah: 3,
+    sajdah: 3,
+    sejdah: 3,
+    sholat: 3,
+    salat: 3,
+    solat: 3,
+    shalat: 3,
+    chenille: 2,
+    velvet: 2,
+    rumbai: 2,
+    jacquard: 2,
+  },
+  Hampers: {
+    hardbox: 3,
+    hardbok: 3,
+    rigid: 3,
+    packaging: 3,
+    kemasan: 3,
+    paperbag: 3,
+    besek: 3,
+    rotan: 3,
+    mika: 3,
+    hangtag: 3,
+    corrugated: 3,
+    box: 2,
+    kotak: 2,
+    pita: 2,
+    parcel: 2,
+    parsel: 2,
+    kado: 2,
+    hampers: 1,
+    hamper: 1,
+    hampres: 1,
+  },
+}
+
+export function detectCategoryFromText(text) {
+  if (!text || !text.trim()) return null
+  const tokens = text.toLowerCase().match(/[a-z0-9]+/g) || []
+  const scores = { Handuk: 0, Sajadah: 0, Hampers: 0 }
+
+  for (const token of tokens) {
+    if (token.length < 3) continue
+    for (const [category, triggers] of Object.entries(CATEGORY_TEXT_TRIGGERS)) {
+      if (triggers[token]) {
+        scores[category] += triggers[token]
+      }
+    }
+  }
+
+  const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1])
+  const [topCategory, topScore] = sorted[0]
+  const [, secondScore] = sorted[1]
+
+  if (topScore > 0 && topScore > secondScore) {
+    return topCategory
+  }
+  return null
+}
+
+/**
  * Konversi state form string menjadi payload API sesuai RecommendationRequest di backend/schemas.py.
  */
 export function buildRecommendationPayload(formState) {
