@@ -1,0 +1,272 @@
+[
+  {
+    "vendor_id": "VND-001",
+    "nama": "PT Terry Loom Nusantara",
+    "kategori_produk": "Handuk",
+    "deskripsi_singkat": "Produsen handuk katun combed 100% GSM 500-550 kualitas hotel dan souvenir premium dengan layanan bordir logo custom untuk kebutuhan hampers korporat.",
+    "harga_rata2": 48000,
+    "min_order": 100,
+    "rating": 4.9,
+    "lead_time_hari": 7,
+    "jumlah_transaksi": 42,
+    "lokasi": "Bandung",
+    "status": "existing",
+    "keunggulan": [
+      "Bahan katun combed 100% GSM 500-550 lembut dan daya serap tinggi",
+      "Gratis bordir logo custom untuk pemesanan minimal 100 pcs",
+      "Rekam jejak pengiriman tepat waktu dan QC ketat"
+    ]
+  },
+  {
+    "vendor_id": "VND-002",
+    "nama": "CV Sentra Handuk Pekalongan",
+    "kategori_produk": "Handuk",
+    "deskripsi_singkat": "Pabrik handuk katun carded GSM 400 ekonomis untuk souvenir pengajian, pernikahan, dan paket hampers volume besar dengan jahitan rapi.",
+    "harga_rata2": 28000,
+    "min_order": 200,
+    "rating": 4.5,
+    "lead_time_hari": 5,
+    "jumlah_transaksi": 31,
+    "lokasi": "Pekalongan",
+    "status": "existing",
+    "keunggulan": [
+      "Harga grosir ekonomis cocok untuk pengadaan massal",
+      "Proses produksi cepat 5 hari kerja",
+      "Tersedia 12 pilihan warna pastel dan klasik siap kirim"
+    ]
+  },
+  {
+    "vendor_id": "VND-003",
+    "nama": "PT Mulia Tekstil Solo",
+    "kategori_produk": "Handuk",
+    "deskripsi_singkat": "Produsen handuk microfiber dan serat bambu antibakteri cepat kering, cocok untuk handuk mandi dan sport gift set warna earth tone.",
+    "harga_rata2": 38000,
+    "min_order": 150,
+    "rating": 4.7,
+    "lead_time_hari": 9,
+    "jumlah_transaksi": 19,
+    "lokasi": "Solo",
+    "status": "existing",
+    "keunggulan": [
+      "Material bamboo cotton antibakteri dan tidak mudah bau",
+      "Pilihan warna earth tone estetik sesuai karakter brand Firaza",
+      "Kualitas warna tahan cuci dan tidak mudah luntur"
+    ]
+  },
+  {
+    "vendor_id": "VND-004",
+    "nama": "PT Al-Madinah Tenun Gresik",
+    "kategori_produk": "Sajadah",
+    "deskripsi_singkat": "Produsen sajadah tenun motif Turki dan Andalusia berbahan chenille velvet tebal dengan rumbai rapi, ideal untuk hampers Lebaran dan hadiah korporat.",
+    "harga_rata2": 68000,
+    "min_order": 100,
+    "rating": 4.8,
+    "lead_time_hari": 10,
+    "jumlah_transaksi": 27,
+    "lokasi": "Gresik",
+    "status": "existing",
+    "keunggulan": [
+      "Motif tenun Turki eksklusif berbahan chenille velvet tebal",
+      "Finishing rumbai kuat dan kemasan polybag satuan rapi",
+      "Konsistensi kualitas tinggi untuk proyek musiman Ramadhan"
+    ]
+  },
+  {
+    "vendor_id": "VND-005",
+    "nama": "CV Sajadah Travel Tasik",
+    "kategori_produk": "Sajadah",
+    "deskripsi_singkat": "Spesialis sajadah travel lipat bahan parasut waterproof dan kanvas ringan lengkap dengan pouch resleting custom sablon atau bordir logo.",
+    "harga_rata2": 32000,
+    "min_order": 100,
+    "rating": 4.6,
+    "lead_time_hari": 5,
+    "jumlah_transaksi": 38,
+    "lokasi": "Tasikmalaya",
+    "status": "existing",
+    "keunggulan": [
+      "Ringkas dan tahan air lengkap dengan pouch resleting custom",
+      "Lead time singkat 5 hari untuk kebutuhan mendesak",
+      "Sudah berpengalaman menangani repeat order rutin Firaza"
+    ]
+  },
+  {
+    "vendor_id": "VND-006",
+    "nama": "UD Berkah Tekstil Jakarta",
+    "kategori_produk": "Sajadah",
+    "deskripsi_singkat": "Distributor sajadah busa empuk dan sajadah suede emboss motif minimalis untuk hadiah keluarga, seserahan, dan souvenir acara keagamaan.",
+    "harga_rata2": 52000,
+    "min_order": 150,
+    "rating": 4.3,
+    "lead_time_hari": 8,
+    "jumlah_transaksi": 14,
+    "lokasi": "Jakarta Barat",
+    "status": "existing",
+    "keunggulan": [
+      "Lapisan busa empuk nyaman digunakan untuk lansia",
+      "Lokasi gudang strategis di Jakarta untuk distribusi cepat",
+      "Bisa campur hingga 4 motif dalam satu pemesanan"
+    ]
+  },
+  {
+    "vendor_id": "VND-007",
+    "nama": "PT Kemas Prima Estetik",
+    "kategori_produk": "Hampers",
+    "deskripsi_singkat": "Pabrik hardbox magnet, rigid box cetak foil emas, dan sekat inner custom khusus kemasan hampers handuk serta sajadah kelas premium.",
+    "harga_rata2": 34000,
+    "min_order": 100,
+    "rating": 4.9,
+    "lead_time_hari": 8,
+    "jumlah_transaksi": 49,
+    "lokasi": "Bekasi",
+    "status": "existing",
+    "keunggulan": [
+      "Konstruksi rigid box tebal kokoh dengan magnet tersembunyi",
+      "Mendukung hotprint foil emas dan emboss logo Firaza",
+      "Mitra packaging utama dengan tingkat cacat sangat rendah"
+    ]
+  },
+  {
+    "vendor_id": "VND-008",
+    "nama": "CV Box & Pita Kreasi",
+    "kategori_produk": "Hampers",
+    "deskripsi_singkat": "Penyedia box corrugated die-cut, paperbag kraft tebal, pita satin cetak logo, hangtag, dan kartu ucapan hampers siap rakit.",
+    "harga_rata2": 16000,
+    "min_order": 200,
+    "rating": 4.6,
+    "lead_time_hari": 4,
+    "jumlah_transaksi": 35,
+    "lokasi": "Yogyakarta",
+    "status": "existing",
+    "keunggulan": [
+      "Paket lengkap box, pita satin custom, hangtag, dan kartu ucapan",
+      "Harga sangat bersaing dengan lead time cepat 4 hari",
+      "Dikirim dalam bentuk flat-pack sehingga hemat ongkos kirim"
+    ]
+  },
+  {
+    "vendor_id": "VND-009",
+    "nama": "UD Anyam Bambu & Rotan Jogja",
+    "kategori_produk": "Hampers",
+    "deskripsi_singkat": "Pengrajin besek bambu natural, keranjang rotan pita, dan box kayu pinus estetik untuk hampers bernuansa etnik dan ramah lingkungan.",
+    "harga_rata2": 24000,
+    "min_order": 100,
+    "rating": 4.4,
+    "lead_time_hari": 11,
+    "jumlah_transaksi": 22,
+    "lokasi": "Yogyakarta",
+    "status": "existing",
+    "keunggulan": [
+      "Material anyaman bambu dan rotan natural anti jamur",
+      "Tampilan unik dan estetik untuk koleksi hampers edisi khusus",
+      "Mendukung pewarnaan natural dan hiasan pita custom"
+    ]
+  },
+  {
+    "vendor_id": "VND-010",
+    "nama": "CV Mika & Akrilik Sentosa",
+    "kategori_produk": "Hampers",
+    "deskripsi_singkat": "Spesialis kotak mika transparan tebal, gable box, shredded paper, dan stiker segel untuk packaging hampers ekonomis pengiriman ekspres.",
+    "harga_rata2": 14500,
+    "min_order": 250,
+    "rating": 3.9,
+    "lead_time_hari": 3,
+    "jumlah_transaksi": 16,
+    "lokasi": "Semarang",
+    "status": "existing",
+    "keunggulan": [
+      "Harga kemasan paling ekonomis di kategori hampers",
+      "Stok ukuran standar selalu siap kirim dalam 3 hari",
+      "Tersedia pelengkap shredded paper dan stiker segel"
+    ]
+  },
+  {
+    "vendor_id": "VND-011",
+    "nama": "CV Kapas Lembut Bandung",
+    "kategori_produk": "Handuk",
+    "deskripsi_singkat": "Kandidat vendor spesialis handuk katun organik dan bamboo cotton GSM 520 ramah kulit sensitif dengan kemasan pita custom dan bordir halus.",
+    "harga_rata2": 45000,
+    "min_order": 50,
+    "rating": 4.8,
+    "lead_time_hari": 6,
+    "jumlah_transaksi": 0,
+    "lokasi": "Bandung",
+    "status": "baru",
+    "keunggulan": [
+      "MOQ fleksibel mulai 50 pcs cocok untuk uji coba produk baru",
+      "Bahan katun organik bersertifikat OEKO-TEX lembut di kulit",
+      "Lead time kompetitif 6 hari termasuk bordir nama atau logo"
+    ]
+  },
+  {
+    "vendor_id": "VND-012",
+    "nama": "UD Surya Terry Surabaya",
+    "kategori_produk": "Handuk",
+    "deskripsi_singkat": "Pemasok grosir handuk wajah, handuk tangan, dan handuk mandi katun lokal harga pabrik dengan stok warna netral siap kirim.",
+    "harga_rata2": 25000,
+    "min_order": 300,
+    "rating": 4.2,
+    "lead_time_hari": 4,
+    "jumlah_transaksi": 0,
+    "lokasi": "Surabaya",
+    "status": "baru",
+    "keunggulan": [
+      "Harga pabrik sangat kompetitif untuk pengadaan skala besar",
+      "Pengiriman cepat 4 hari untuk stok warna netral ready",
+      "Kapasitas produksi besar hingga 5.000 pcs per minggu"
+    ]
+  },
+  {
+    "vendor_id": "VND-013",
+    "nama": "CV Rumbai Nusantara Kudus",
+    "kategori_produk": "Sajadah",
+    "deskripsi_singkat": "Produsen sajadah jacquard anti-slip kualitas ekspor dengan palet warna sage, mocca, dan navy serta opsi custom label woven merek sendiri.",
+    "harga_rata2": 58000,
+    "min_order": 80,
+    "rating": 4.7,
+    "lead_time_hari": 7,
+    "jumlah_transaksi": 0,
+    "lokasi": "Kudus",
+    "status": "baru",
+    "keunggulan": [
+      "Lapisan bawah anti-slip dan tenunan jacquard kualitas ekspor",
+      "MOQ rendah 80 pcs dengan opsi custom woven label Firaza",
+      "Palet warna modern sage, mocca, dan navy sesuai tren hampers"
+    ]
+  },
+  {
+    "vendor_id": "VND-014",
+    "nama": "PT Sahara Craft Tangerang",
+    "kategori_produk": "Sajadah",
+    "deskripsi_singkat": "Spesialis sajadah travel mini ultra-ringan bahan poliester sublimasi full-print motif eksklusif lengkap dengan pouch serut custom.",
+    "harga_rata2": 29000,
+    "min_order": 200,
+    "rating": 4.4,
+    "lead_time_hari": 12,
+    "jumlah_transaksi": 0,
+    "lokasi": "Tangerang",
+    "status": "baru",
+    "keunggulan": [
+      "Mendukung cetak motif eksklusif full-print sublimasi anti pudar",
+      "Harga terjangkau untuk paket hampers travel dan korporat",
+      "Gratis revisi desain pola hingga 2 kali sebelum produksi"
+    ]
+  },
+  {
+    "vendor_id": "VND-015",
+    "nama": "PT EcoPack Indonesia",
+    "kategori_produk": "Hampers",
+    "deskripsi_singkat": "Produsen rigid box ramah lingkungan berbahan kertas daur ulang bersertifikat FSC dengan cetak emboss, jendela mika biodegradable, dan desain grafis custom.",
+    "harga_rata2": 31000,
+    "min_order": 100,
+    "rating": 4.8,
+    "lead_time_hari": 9,
+    "jumlah_transaksi": 0,
+    "lokasi": "Bogor",
+    "status": "baru",
+    "keunggulan": [
+      "Kemasan eco-friendly bersertifikat FSC menarik untuk pasar modern",
+      "Gratis konsultasi struktur box dan mockup 3D sebelum cetak",
+      "Harga lebih hemat dibanding rigid box konvensional sekelasnya"
+    ]
+  }
+]
