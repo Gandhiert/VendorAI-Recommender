@@ -1,9 +1,9 @@
-"""SQLAlchemy ORM models untuk tabel vendors dan search_history."""
+"""SQLAlchemy ORM models untuk tabel vendors, search_history, dan recommendation_history."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any, Optional
 
 from sqlalchemy import DateTime, Float, Integer, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -15,7 +15,7 @@ except ImportError:
 
 
 class VendorORM(Base):
-    """Tabel katalog vendor pengadaan Firaza."""
+    """Tabel katalog vendor lokal/legacy pengadaan Firaza."""
 
     __tablename__ = "vendors"
 
@@ -34,7 +34,7 @@ class VendorORM(Base):
 
 
 class SearchHistoryORM(Base):
-    """Tabel riwayat pencarian rekomendasi vendor."""
+    """Tabel riwayat pencarian legacy (Tahap 4)."""
 
     __tablename__ = "search_history"
 
@@ -47,6 +47,35 @@ class SearchHistoryORM(Base):
     total_found: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     top_vendor_nama: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
     top_match_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+
+class RecommendationHistoryORM(Base):
+    """Tabel riwayat rekomendasi Agentic Orchestrator (Tahap 5) di Neon PostgreSQL."""
+
+    __tablename__ = "recommendation_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    request_id: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    category: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    keyword: Mapped[str] = mapped_column(String(200), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    unit: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    address_text: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    latitude: Mapped[float] = mapped_column(Float, nullable=False)
+    longitude: Mapped[float] = mapped_column(Float, nullable=False)
+    max_distance_km: Mapped[float] = mapped_column(Float, nullable=False, default=25.0)
+    status: Mapped[str] = mapped_column(String(30), nullable=False)
+    total_vendors: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    top_vendor_name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    top_ranking_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    mode: Mapped[str] = mapped_column(String(30), nullable=False, default="simulation")
+    request_payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    response_payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

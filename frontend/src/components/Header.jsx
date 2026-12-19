@@ -1,14 +1,21 @@
-import { Building2, Database, FlaskConical, Plus, Wifi, WifiOff } from 'lucide-react'
+import {
+  Building2,
+  Cpu,
+  Database,
+  FlaskConical,
+  Wifi,
+  WifiOff,
+} from 'lucide-react'
 
 export default function Header({
   backendStatus,
   databaseType,
-  totalVendors,
-  onOpenAddVendor,
+  orchestratorMode,
 }) {
   const isOnline = backendStatus === 'online'
   const isChecking = backendStatus === 'checking'
   const isPostgres = databaseType === 'postgresql'
+  const isLiveAI = orchestratorMode === 'live' || orchestratorMode === 'remote'
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
@@ -18,25 +25,37 @@ export default function Header({
             <Building2 className="h-5 w-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
-                VendorAI Recommender
-              </h1>
-            </div>
+            <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+              VendorAI Recommender
+            </h1>
             <p className="text-xs font-medium text-slate-500 sm:text-sm">
-              Asisten Pengadaan Firaza &middot; Handuk, Sajadah &amp; Hampers
+              Asisten Pengadaan Firaza &middot; Agentic AI Pipeline (Handuk, Sarung &amp; Kardus)
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800"
-            title="Sistem menggunakan layanan scoring/explanation berbasis mock untuk tahap MVP"
-          >
-            <FlaskConical className="h-3.5 w-3.5 text-teal-600" />
-            Mode MVP &middot; Mock AI
-          </span>
+          {isOnline && (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+                isLiveAI
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-amber-200 bg-amber-50 text-amber-800'
+              }`}
+              title={
+                isLiveAI
+                  ? 'Terhubung langsung ke Agentic Orchestrator (MongoDB Atlas + Model ML + Enrichment)'
+                  : 'Berjalan pada mode simulasi berformat identik sambil menunggu MONGODB_URI dikonfigurasi'
+              }
+            >
+              {isLiveAI ? (
+                <Cpu className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <FlaskConical className="h-3.5 w-3.5 text-amber-600" />
+              )}
+              {isLiveAI ? 'AI Orchestrator Live' : 'Mode Simulasi'}
+            </span>
+          )}
 
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
@@ -61,37 +80,19 @@ export default function Header({
 
           {isOnline && databaseType && (
             <span
-              title={
-                typeof totalVendors === 'number'
-                  ? `Database aktif: ${isPostgres ? 'PostgreSQL (Neon)' : 'SQLite Lokal'} (${totalVendors} vendor tersimpan)`
-                  : undefined
-              }
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
                 isPostgres
                   ? 'border-sky-200 bg-sky-50 text-sky-800'
-                  : 'border-amber-200 bg-amber-50 text-amber-800'
+                  : 'border-slate-200 bg-slate-100 text-slate-700'
               }`}
+              title={`Riwayat pencarian tersimpan di ${isPostgres ? 'Neon PostgreSQL' : 'SQLite Lokal'}`}
             >
               <Database
-                className={`h-3.5 w-3.5 ${isPostgres ? 'text-sky-600' : 'text-amber-600'}`}
+                className={`h-3.5 w-3.5 ${isPostgres ? 'text-sky-600' : 'text-slate-500'}`}
               />
-              {isPostgres ? 'PostgreSQL' : 'SQLite Lokal'}
-              {typeof totalVendors === 'number' && (
-                <span className="rounded-full bg-white/80 px-1.5 py-0.2 text-[10px] font-bold">
-                  {totalVendors}
-                </span>
-              )}
+              {isPostgres ? 'Neon PostgreSQL' : 'SQLite Lokal'}
             </span>
           )}
-
-          <button
-            type="button"
-            onClick={onOpenAddVendor}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-          >
-            <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-            Tambah Vendor
-          </button>
         </div>
       </div>
     </header>

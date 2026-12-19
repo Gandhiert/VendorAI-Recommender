@@ -1,82 +1,154 @@
 /**
- * Utilitas pemformatan data dan preset contoh cepat untuk dashboard pengadaan Firaza.
+ * Utilitas pemformatan data, preset kategori terkurasi (handuk/sarung/kardus),
+ * preset lokasi kota, bobot ranking, dan pembentuk payload UserRequestSchema.
  */
 
-export const CATEGORIES = ['Semua', 'Handuk', 'Sajadah', 'Hampers']
+export const CURATED_CATEGORIES = [
+  { id: 'sarung', label: 'Sarung', hint: 'Sarung tenun, grosir, souvenir' },
+  { id: 'handuk', label: 'Handuk', hint: 'Katun combed, bordir, hotel' },
+  { id: 'kardus', label: 'Kardus', hint: 'Box hampers, hardbox, corrugated' },
+]
+
+export const UNIT_OPTIONS = ['pcs', 'lusin', 'kodi', 'box', 'pack']
+
+export const CITY_PRESETS = [
+  { label: 'Surabaya', lat: -7.2575, lon: 112.7521, address: 'Surabaya, Jawa Timur' },
+  { label: 'Sidoarjo', lat: -7.4478, lon: 112.7183, address: 'Sidoarjo, Jawa Timur' },
+  { label: 'Bandung', lat: -6.9175, lon: 107.6191, address: 'Bandung, Jawa Barat' },
+  { label: 'Jakarta Pusat', lat: -6.1865, lon: 106.8341, address: 'Jakarta Pusat, DKI Jakarta' },
+  { label: 'Semarang', lat: -6.9667, lon: 110.4167, address: 'Semarang, Jawa Tengah' },
+  { label: 'Yogyakarta', lat: -7.7956, lon: 110.3695, address: 'Yogyakarta, DIY' },
+]
+
+export const WEIGHT_PRESETS = [
+  {
+    id: 'balanced',
+    label: 'Seimbang',
+    description: '40% Jarak · 30% Rating · 30% Ulasan',
+    weights: { distance: 0.4, rating: 0.3, review_count: 0.3 },
+  },
+  {
+    id: 'nearest',
+    label: 'Prioritas Terdekat',
+    description: '60% Jarak · 20% Rating · 20% Ulasan',
+    weights: { distance: 0.6, rating: 0.2, review_count: 0.2 },
+  },
+  {
+    id: 'rating',
+    label: 'Rating Tertinggi',
+    description: '20% Jarak · 50% Rating · 30% Ulasan',
+    weights: { distance: 0.2, rating: 0.5, review_count: 0.3 },
+  },
+  {
+    id: 'popular',
+    label: 'Ulasan Terbanyak',
+    description: '20% Jarak · 30% Rating · 50% Ulasan',
+    weights: { distance: 0.2, rating: 0.3, review_count: 0.5 },
+  },
+]
 
 export const QUICK_EXAMPLES = [
   {
+    id: 'sarung-surabaya',
+    label: 'Sarung Grosir Surabaya',
+    description: 'Sarung tenun · 50 pcs · Radius 15 km',
+    values: {
+      category: 'sarung',
+      keyword: 'sarung grosir',
+      quantity: '50',
+      unit: 'pcs',
+      specifications: [{ key: 'bahan', value: 'katun tenun' }],
+      latitude: -7.2575,
+      longitude: 112.7521,
+      address_text: 'Surabaya, Jawa Timur',
+      max_distance_km: '15',
+      weightPresetId: 'balanced',
+      shippingEnabled: true,
+      weightPerUnitGram: '500',
+      itemValueIdr: '200000',
+    },
+  },
+  {
     id: 'handuk-bordir',
-    label: 'Handuk Bordir',
-    description: 'Katun combed GSM 500, bordir logo',
+    label: 'Handuk Bordir Hampers',
+    description: 'Katun combed · 100 pcs · Radius 25 km',
     values: {
-      kebutuhan_teks:
-        'Butuh 150 pcs handuk katun combed premium dengan bordir logo custom untuk hampers Lebaran',
-      kategori: 'Handuk',
-      budget_maksimal: '50000',
-      max_lead_time_hari: '10',
-      jumlah_kebutuhan: '150',
+      category: 'handuk',
+      keyword: 'handuk katun combed bordir',
+      quantity: '100',
+      unit: 'pcs',
+      specifications: [
+        { key: 'bahan', value: 'katun combed' },
+        { key: 'ketebalan', value: 'GSM 500' },
+      ],
+      latitude: -7.2575,
+      longitude: 112.7521,
+      address_text: 'Surabaya, Jawa Timur',
+      max_distance_km: '25',
+      weightPresetId: 'rating',
+      shippingEnabled: true,
+      weightPerUnitGram: '400',
+      itemValueIdr: '450000',
     },
   },
   {
-    id: 'sajadah-travel',
-    label: 'Sajadah Travel',
-    description: 'Lipat waterproof, pouch custom',
+    id: 'kardus-hampers',
+    label: 'Kardus & Box Hampers',
+    description: 'Hardbox/corrugated · 200 pcs · Radius 25 km',
     values: {
-      kebutuhan_teks:
-        'Cari sajadah travel lipat bahan waterproof lengkap dengan pouch resleting custom untuk gift korporat',
-      kategori: 'Sajadah',
-      budget_maksimal: '60000',
-      max_lead_time_hari: '10',
-      jumlah_kebutuhan: '120',
-    },
-  },
-  {
-    id: 'box-hampers',
-    label: 'Box Hampers',
-    description: 'Hardbox magnet, pita satin',
-    values: {
-      kebutuhan_teks:
-        'Butuh hardbox magnet atau box packaging hampers estetik lengkap dengan pita satin dan kartu ucapan',
-      kategori: 'Hampers',
-      budget_maksimal: '35000',
-      max_lead_time_hari: '8',
-      jumlah_kebutuhan: '150',
+      category: 'kardus',
+      keyword: 'kardus packaging box hampers',
+      quantity: '200',
+      unit: 'pcs',
+      specifications: [{ key: 'tipe', value: 'die-cut / hardbox' }],
+      latitude: -7.2575,
+      longitude: 112.7521,
+      address_text: 'Surabaya, Jawa Timur',
+      max_distance_km: '25',
+      weightPresetId: 'nearest',
+      shippingEnabled: true,
+      weightPerUnitGram: '250',
+      itemValueIdr: '300000',
     },
   },
 ]
 
 /**
- * Format angka menjadi Rupiah Indonesia, misal 48000 -> "Rp 48.000".
+ * Format angka menjadi Rupiah Indonesia, mis. 5100 -> "Rp 5.100".
  */
 export function formatRupiah(amount) {
   if (amount === null || amount === undefined || Number.isNaN(Number(amount))) {
-    return '-'
+    return null
   }
-  return `Rp ${Number(amount).toLocaleString('id-ID')}`
+  return `Rp ${Math.round(Number(amount)).toLocaleString('id-ID')}`
 }
 
 /**
- * Menentukan warna visual untuk Match Score (0-100).
+ * Ubah ranking_score (0.0 - 1.0) menjadi persentase dan tema visual.
  */
-export function getScoreTheme(score) {
-  if (score >= 80) {
+export function getRankingScoreTheme(score) {
+  const numeric = Number(score ?? 0)
+  const percent = numeric <= 1.0 ? numeric * 100 : numeric
+  if (percent >= 80) {
     return {
-      label: 'Sangat Cocok',
+      percent,
+      label: 'Sangat Direkomendasikan',
       badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
       bar: 'bg-emerald-500',
       text: 'text-emerald-700',
     }
   }
-  if (score >= 65) {
+  if (percent >= 65) {
     return {
-      label: 'Cocok',
+      percent,
+      label: 'Direkomendasikan',
       badge: 'bg-teal-50 text-teal-700 border-teal-200',
       bar: 'bg-teal-500',
       text: 'text-teal-700',
     }
   }
   return {
+    percent,
     label: 'Alternatif',
     badge: 'bg-amber-50 text-amber-700 border-amber-200',
     bar: 'bg-amber-500',
@@ -85,103 +157,71 @@ export function getScoreTheme(score) {
 }
 
 /**
- * Deteksi kategori dominan dari deskripsi kebutuhan untuk memberi peringatan
- * ramah jika filter kategori yang aktif tampak bertolak belakang dengan teks.
+ * Format nomor telepon Indonesia menjadi link WhatsApp https://wa.me/62...
  */
-const CATEGORY_TEXT_TRIGGERS = {
-  Handuk: {
-    handuk: 3,
-    anduk: 3,
-    hnduk: 3,
-    handukk: 3,
-    towel: 3,
-    towels: 3,
-    terry: 2,
-    gsm: 2,
-    microfiber: 2,
-    combed: 2,
-  },
-  Sajadah: {
-    sajadah: 3,
-    sejadah: 3,
-    sajaddah: 3,
-    sajdah: 3,
-    sejdah: 3,
-    sholat: 3,
-    salat: 3,
-    solat: 3,
-    shalat: 3,
-    chenille: 2,
-    velvet: 2,
-    rumbai: 2,
-    jacquard: 2,
-  },
-  Hampers: {
-    hardbox: 3,
-    hardbok: 3,
-    rigid: 3,
-    packaging: 3,
-    kemasan: 3,
-    paperbag: 3,
-    besek: 3,
-    rotan: 3,
-    mika: 3,
-    hangtag: 3,
-    corrugated: 3,
-    box: 2,
-    kotak: 2,
-    pita: 2,
-    parcel: 2,
-    parsel: 2,
-    kado: 2,
-    hampers: 1,
-    hamper: 1,
-    hampres: 1,
-  },
-}
-
-export function detectCategoryFromText(text) {
-  if (!text || !text.trim()) return null
-  const tokens = text.toLowerCase().match(/[a-z0-9]+/g) || []
-  const scores = { Handuk: 0, Sajadah: 0, Hampers: 0 }
-
-  for (const token of tokens) {
-    if (token.length < 3) continue
-    for (const [category, triggers] of Object.entries(CATEGORY_TEXT_TRIGGERS)) {
-      if (triggers[token]) {
-        scores[category] += triggers[token]
-      }
-    }
+export function buildWhatsAppLink(phone, vendorName, keyword) {
+  if (!phone) return null
+  let digits = String(phone).replace(/[^\d]/g, '')
+  if (!digits) return null
+  if (digits.startsWith('0')) {
+    digits = `62${digits.slice(1)}`
   }
-
-  const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1])
-  const [topCategory, topScore] = sorted[0]
-  const [, secondScore] = sorted[1]
-
-  if (topScore > 0 && topScore > secondScore) {
-    return topCategory
-  }
-  return null
+  const msg = encodeURIComponent(
+    `Halo ${vendorName || 'Admin'}, saya dari tim pengadaan Firaza ingin menanyakan ketersediaan dan harga untuk ${keyword || 'produk Anda'}.`
+  )
+  return `https://wa.me/${digits}?text=${msg}`
 }
 
 /**
- * Konversi state form string menjadi payload API sesuai RecommendationRequest di backend/schemas.py.
+ * Konversi state form menjadi payload UserRequestSchema (POST /api/v1/recommendations).
  */
-export function buildRecommendationPayload(formState) {
-  const parsePositiveInt = (val) => {
-    if (val === '' || val === null || val === undefined) return null
-    const parsed = Number.parseInt(String(val).replace(/[^\d]/g, ''), 10)
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+export function buildOrchestratorPayload(formState) {
+  const preset =
+    WEIGHT_PRESETS.find((item) => item.id === formState.weightPresetId) ||
+    WEIGHT_PRESETS[0]
+
+  const specs = {}
+  for (const row of formState.specifications || []) {
+    const k = String(row.key || '').trim()
+    const v = String(row.value || '').trim()
+    if (k && v) specs[k] = v
   }
 
+  const quantity = Math.max(1, Number.parseInt(formState.quantity, 10) || 1)
+  const maxDistance = Math.min(
+    500,
+    Math.max(1, Number.parseFloat(formState.max_distance_km) || 25)
+  )
+  const weightPerUnit = Number.parseFloat(formState.weightPerUnitGram)
+  const itemValue = Number.parseFloat(formState.itemValueIdr)
+
   return {
-    kebutuhan_teks: formState.kebutuhan_teks.trim(),
-    kategori:
-      formState.kategori && formState.kategori !== 'Semua'
-        ? formState.kategori
-        : null,
-    budget_maksimal: parsePositiveInt(formState.budget_maksimal),
-    max_lead_time_hari: parsePositiveInt(formState.max_lead_time_hari),
-    jumlah_kebutuhan: parsePositiveInt(formState.jumlah_kebutuhan),
+    product: {
+      category: String(formState.category || 'sarung').trim().toLowerCase(),
+      keyword: String(formState.keyword || '').trim(),
+      specifications: specs,
+      quantity,
+      unit: String(formState.unit || 'pcs').trim() || 'pcs',
+    },
+    user_location: {
+      latitude: Number(formState.latitude),
+      longitude: Number(formState.longitude),
+      address_text: String(formState.address_text || '').trim() || null,
+    },
+    max_distance_km: maxDistance,
+    top_k: 3,
+    weights: preset.weights,
+    shipping: {
+      enabled: Boolean(formState.shippingEnabled),
+      weight_per_unit_gram:
+        formState.shippingEnabled && Number.isFinite(weightPerUnit) && weightPerUnit > 0
+          ? weightPerUnit
+          : null,
+      item_value_idr:
+        formState.shippingEnabled && Number.isFinite(itemValue) && itemValue >= 0
+          ? itemValue
+          : null,
+    },
+    language: 'id',
   }
 }

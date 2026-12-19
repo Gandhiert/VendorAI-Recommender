@@ -1,50 +1,236 @@
-"""Kontrak API formal (Pydantic schemas) untuk VendorAI-Recommender."""
+"""Kontrak API formal (Pydantic schemas) untuk VendorAI-Recommender (Tahap 5)."""
 
 from datetime import datetime
-from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Any, Literal, Optional
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 VendorCategory = Literal["Handuk", "Sajadah", "Hampers"]
 VendorStatus = Literal["existing", "baru"]
 DatabaseType = Literal["postgresql", "sqlite"]
+OrchestratorMode = Literal["live", "remote", "simulation"]
+ApiResponseStatus = Literal[
+    "success",
+    "partial_success",
+    "no_recommendation",
+    "validation_error",
+    "processing_error",
+]
 
 
-class HealthResponse(BaseModel):
-    """Status layanan backend dan informasi database aktif."""
-
-    status: str = Field(..., examples=["ok"])
-    mode: str = Field(..., examples=["mock"])
-    database_type: DatabaseType
-    total_vendors: int = Field(..., ge=0)
+# ============================================================================
+# Skema Utama Tahap 5 — Kontrak Agentic Orchestrator (commit 5738145)
+# ============================================================================
 
 
-class Vendor(BaseModel):
-    """Representasi profil vendor pengadaan Firaza."""
+class LocationInput(BaseModel):
+    """Koordinat dan alamat lokasi pengguna."""
+
+    latitude: float = Field(..., ge=-90.0, le=90.0)
+    longitude: float = Field(..., ge=-180.0, le=180.0)
+    address_text: Optional[str] = None
+    district_name: Optional[str] = None
+    district_code: Optional[str] = None
+
+
+class RankingWeights(BaseModel):
+    """Bobot preferensi ranking (jumlah wajib = 1.0)."""
+
+    distance: float = Field(default=0.40, ge=0.0, le=1.0)
+    rating: float = Field(default=0.30, ge=0.0, le=1.0)
+    review_count: float = Field(default=0.30, ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def check_sum_equals_one(self) -> "RankingWeights":
+        total = round(self.distance + self.rating + self.review_count, 6)
+        if abs(total - 1.0) > 1e-4:
+            raise ValueError(
+                "Total bobot ranking (distance + rating + review_count) harus sama dengan 1.0"
+            )
+        return self
+
+
+class ProductQuery(BaseModel):
+    """Detail produk yang dicari user."""
+
+    category: str = Field(..., min_length=1, max_length=100, examples=["sarung"])
+    keyword: str = Field(..., min_length=1, max_length=200, examples=["sarung grosir"])
+    specifications: dict[str, str] = Field(default_factory=dict)
+    quantity: int = Field(default=1, gt=0)
+    unit: Optional[str] = Field(default="pcs")
+
+
+class ShippingPreference(BaseModel):
+    """Preferensi perhitungan estimasi ongkos kirim."""
+
+    enabled: bool = True
+    weight_per_unit_gram: Optional[float] = Field(default=None, gt=0)
+    total_weight_gram: Optional[float] = Field(default=None, gt=0)
+    item_value_idr: Optional[float] = Field(default=None, ge=0)
+
+
+class OrchestratorRequest(BaseModel):
+    """Request kanonik POST /api/v1/recommendations (identik dengan UserRequestSchema)."""
+
+    product: ProductQuery
+    user_location: LocationInput
+    max_distance_km: float = Field(default=25.0, gt=0.0, le=500.0)
+    top_k: int = Field(default=3, ge=1, le=3)
+    weights: RankingWeights = Field(default_factory=RankingWeights)
+    shipping: ShippingPreference = Field(default_factory=ShippingPreference)
+    language: str = Field(default="id", pattern="^(id|en)$")
+
+
+class PublicLocation(BaseModel):
+    address: Optional[str] = None
+    distance_km: Optional[float] = None
+
+
+class PublicContact(BaseModel):
+    phone: Optional[str] = None
+    website: Optional[str] = None
+
+
+class PublicBusiness(BaseModel):
+    rating: Optional[float] = None
+    review_count: Optional[int] = None
+    review_summary: Optional[str] = None
+
+
+class PublicProduct(BaseModel):
+    match_status: Optional[str] = None
+    product_name: Optional[str] = None
+    price: Optional[float] = None
+    weight: Optional[float] = None
+    stock: Optional[str] = None
+
+
+class PublicShippingOption(BaseModel):
+    courier: Optional[str] = None
+    service: Optional[str] = None
+    total_price: float
+    etd: Optional[str] = None
+
+
+class PublicShipping(BaseModel):
+    status: str
+    cheapest_options: list[PublicShippingOption] = Field(default_factory=list, max_length=3)
+
+
+class PublicVendor(BaseModel):
+    vendor_id: str
+    rank: int = Field(..., ge=1, le=3)
+    name: Optional[str] = None
+    category: Optional[str] = None
+    ranking_score: float
+    location: PublicLocation
+    contact: PublicContact
+    business: PublicBusiness
+    product: PublicProduct
+    shipping: PublicShipping
+    reason: Optional[str] = None
+
+
+class PublicSummary(BaseModel):
+    total_vendors: int = 0
+    recommendation: Optional[str] = None
+
+
+class PublicEnrichmentMetadata(BaseModel):
+    business_enrichment: Optional[str] = None
+    product_enrichment: Optional[str] = None
+    shipping_enrichment: Optional[str] = None
+
+
+class PublicRecommendationResponse(BaseModel):
+    """Response kanonik POST /api/v1/recommendations."""
+
+    request_id: str
+    status: ApiResponseStatus
+    message: str
+    summary: PublicSummary
+    vendors: list[PublicVendor] = Field(default_factory=list)
+    metadata: PublicEnrichmentMetadata
+    orchestrator_mode: Optional[OrchestratorMode] = None
+
+
+class RecommendationHistoryItem(BaseModel):
+    """Satu entri riwayat rekomendasi Agentic Orchestrator yang tersimpan di Neon."""
 
     model_config = ConfigDict(from_attributes=True)
 
-    vendor_id: str = Field(..., examples=["VND-001"])
-    nama: str = Field(..., examples=["PT Terry Loom Nusantara"])
-    kategori_produk: VendorCategory = Field(..., examples=["Handuk"])
+    id: int
+    request_id: str
+    category: str
+    keyword: str
+    quantity: int
+    unit: Optional[str] = None
+    address_text: Optional[str] = None
+    latitude: float
+    longitude: float
+    max_distance_km: float
+    status: str
+    total_vendors: int
+    top_vendor_name: Optional[str] = None
+    top_ranking_score: Optional[float] = None
+    mode: str
+    request_payload: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime
+
+
+class RecommendationHistoryListResponse(BaseModel):
+    """Daftar riwayat pencarian rekomendasi terbaru."""
+
+    history: list[RecommendationHistoryItem]
+    total: int = Field(..., ge=0)
+
+
+class HealthResponse(BaseModel):
+    """Status layanan backend, database aktif, dan status orchestrator AI."""
+
+    status: str = Field(..., examples=["ok"])
+    mode: OrchestratorMode = Field(..., examples=["live"])
+    database_type: DatabaseType
+    total_vendors: int = Field(..., ge=0)
+    orchestrator_mode: OrchestratorMode = Field(default="simulation")
+    mongodb_configured: bool = False
+    llm_configured: bool = False
+    curation_model_loaded: bool = False
+    ranking_model_loaded: bool = False
+
+
+class DeleteResponse(BaseModel):
+    """Response standar untuk penghapusan item."""
+
+    deleted: bool
+    id: int
+    message: str
+
+
+# ============================================================================
+# Skema Legacy (Tahap 1–4) — Dipertahankan untuk kompatibilitas mundur
+# ============================================================================
+
+
+class Vendor(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    vendor_id: str
+    nama: str
+    kategori_produk: VendorCategory
     deskripsi_singkat: str = Field(..., min_length=1)
-    harga_rata2: int = Field(..., gt=0, description="Harga rata-rata per pcs dalam IDR")
-    min_order: int = Field(..., ge=1, description="Minimum order quantity (pcs)")
-    rating: float = Field(..., ge=0.0, le=5.0, description="Rating kualitas vendor (0.0 - 5.0)")
-    lead_time_hari: int = Field(..., ge=1, description="Estimasi waktu pengerjaan & pengiriman (hari)")
-    jumlah_transaksi: int = Field(..., ge=0, description="Total transaksi historis dengan Firaza (0 untuk vendor baru)")
-    lokasi: str = Field(..., examples=["Bandung"])
-    status: VendorStatus = Field(..., description="Status kemitraan vendor: 'existing' atau 'baru'")
-    keunggulan: list[str] = Field(default_factory=list, description="Daftar keunggulan utama vendor")
+    harga_rata2: int = Field(..., gt=0)
+    min_order: int = Field(..., ge=1)
+    rating: float = Field(..., ge=0.0, le=5.0)
+    lead_time_hari: int = Field(..., ge=1)
+    jumlah_transaksi: int = Field(..., ge=0)
+    lokasi: str
+    status: VendorStatus
+    keunggulan: list[str] = Field(default_factory=list)
 
 
 class VendorCreateRequest(BaseModel):
-    """Payload untuk menambahkan vendor baru ke database katalog."""
-
-    vendor_id: Optional[str] = Field(
-        default=None,
-        description="Opsional; jika kosong akan dibuat otomatis oleh server (mis. VND-016)",
-    )
+    vendor_id: Optional[str] = None
     nama: str = Field(..., min_length=2, max_length=200)
     kategori_produk: VendorCategory
     deskripsi_singkat: str = Field(..., min_length=5)
@@ -59,55 +245,23 @@ class VendorCreateRequest(BaseModel):
 
 
 class VendorStatusUpdateRequest(BaseModel):
-    """Payload untuk memperbarui status vendor ('existing' atau 'baru')."""
-
     status: VendorStatus
 
 
 class VendorListResponse(BaseModel):
-    """Response untuk endpoint daftar vendor."""
-
     vendors: list[Vendor]
     total: int = Field(..., ge=0)
 
 
 class RecommendationRequest(BaseModel):
-    """Input kebutuhan pengadaan dari user."""
-
-    kebutuhan_teks: str = Field(
-        ...,
-        min_length=1,
-        description="Deskripsi kebutuhan pengadaan (spesifikasi produk, bahan, warna, bordir, dll.)",
-        examples=["Butuh handuk katun combed premium dengan bordir logo untuk hampers Ramadhan"],
-    )
-    kategori: Optional[str] = Field(
-        default=None,
-        description="Kategori produk opsional: Handuk, Sajadah, atau Hampers",
-        examples=["Handuk"],
-    )
-    budget_maksimal: Optional[int] = Field(
-        default=None,
-        gt=0,
-        description="Batas maksimal harga per pcs dalam IDR",
-        examples=[50000],
-    )
-    max_lead_time_hari: Optional[int] = Field(
-        default=None,
-        gt=0,
-        description="Batas maksimal lead time pengerjaan & pengiriman dalam hari",
-        examples=[10],
-    )
-    jumlah_kebutuhan: Optional[int] = Field(
-        default=None,
-        gt=0,
-        description="Perkiraan jumlah unit (pcs) yang akan dipesan",
-        examples=[150],
-    )
+    kebutuhan_teks: str = Field(..., min_length=1)
+    kategori: Optional[str] = None
+    budget_maksimal: Optional[int] = Field(default=None, gt=0)
+    max_lead_time_hari: Optional[int] = Field(default=None, gt=0)
+    jumlah_kebutuhan: Optional[int] = Field(default=None, gt=0)
 
 
 class ScoreBreakdown(BaseModel):
-    """Rincian skor per dimensi penilaian (skala 0 - 100)."""
-
     harga_score: float = Field(..., ge=0.0, le=100.0)
     kualitas_score: float = Field(..., ge=0.0, le=100.0)
     lead_time_score: float = Field(..., ge=0.0, le=100.0)
@@ -115,24 +269,18 @@ class ScoreBreakdown(BaseModel):
 
 
 class RankedVendor(BaseModel):
-    """Item vendor yang telah dilengkapi skor kecocokan dan breakdown."""
-
     vendor: Vendor
     match_score: float = Field(..., ge=0.0, le=100.0)
     score_breakdown: ScoreBreakdown
 
 
 class RecommendationResponse(BaseModel):
-    """Response standar untuk rekomendasi vendor existing maupun kandidat vendor baru."""
-
     recommendations: list[RankedVendor]
     total_found: int = Field(..., ge=0)
     message: str
 
 
 class GenerateExplanationRequest(BaseModel):
-    """Input untuk menghasilkan penjelasan rekomendasi berbasis data vendor."""
-
     kebutuhan_user: RecommendationRequest
     vendor: Vendor
     match_score: float = Field(..., ge=0.0, le=100.0)
@@ -140,41 +288,7 @@ class GenerateExplanationRequest(BaseModel):
 
 
 class GenerateExplanationResponse(BaseModel):
-    """Response penjelasan rekomendasi yang terstruktur dan grounded."""
-
     ringkasan: str
     alasan_cocok: list[str]
     catatan_risiko: list[str]
-    is_mock: bool = Field(default=True, description="True jika dihasilkan oleh layanan mock")
-
-
-class SearchHistoryItem(BaseModel):
-    """Satu entri riwayat pencarian pengadaan yang tersimpan di database."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    kebutuhan_teks: str
-    kategori: Optional[str] = None
-    budget_maksimal: Optional[int] = None
-    max_lead_time_hari: Optional[int] = None
-    jumlah_kebutuhan: Optional[int] = None
-    total_found: int = 0
-    top_vendor_nama: Optional[str] = None
-    top_match_score: Optional[float] = None
-    created_at: datetime
-
-
-class SearchHistoryListResponse(BaseModel):
-    """Response daftar riwayat pencarian terakhir."""
-
-    history: list[SearchHistoryItem]
-    total: int = Field(..., ge=0)
-
-
-class DeleteResponse(BaseModel):
-    """Response standar untuk penghapusan item."""
-
-    deleted: bool
-    id: int
-    message: str
+    is_mock: bool = True

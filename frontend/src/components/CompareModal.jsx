@@ -1,14 +1,12 @@
 import { useEffect } from 'react'
-import {
-  Award,
-  CheckCircle2,
-  MapPin,
-  Scale,
-  Sparkles,
-  Star,
-  X,
-} from 'lucide-react'
-import { formatRupiah } from '../utils/formatters'
+import { CheckCircle2, Globe, MapPin, Phone, Scale, Star, X } from 'lucide-react'
+import { formatRupiah, getRankingScoreTheme } from '../utils/formatters'
+
+function getCheapestShippingPrice(vendor) {
+  const opts = vendor.shipping?.cheapest_options || []
+  if (opts.length === 0) return null
+  return Math.min(...opts.map((o) => Number(o.total_price)))
+}
 
 export default function CompareModal({ isOpen, items, onClose, onRemoveItem }) {
   useEffect(() => {
@@ -22,27 +20,42 @@ export default function CompareModal({ isOpen, items, onClose, onRemoveItem }) {
 
   if (!isOpen || items.length < 2) return null
 
-  const bestMatchScore = Math.max(...items.map((item) => item.match_score))
-  const lowestPrice = Math.min(...items.map((item) => item.vendor.harga_rata2))
-  const highestRating = Math.max(...items.map((item) => item.vendor.rating))
-  const fastestLeadTime = Math.min(...items.map((item) => item.vendor.lead_time_hari))
-  const lowestMoq = Math.min(...items.map((item) => item.vendor.min_order))
-  const mostTransactions = Math.max(
-    ...items.map((item) => item.vendor.jumlah_transaksi)
-  )
+  const bestScore = Math.max(...items.map((v) => Number(v.ranking_score ?? 0)))
+
+  const distances = items
+    .map((v) => v.location?.distance_km)
+    .filter((d) => d !== null && d !== undefined)
+  const closestDist = distances.length > 0 ? Math.min(...distances) : null
+
+  const ratings = items
+    .map((v) => v.business?.rating)
+    .filter((r) => r !== null && r !== undefined)
+  const highestRating = ratings.length > 0 ? Math.max(...ratings) : null
+
+  const reviews = items
+    .map((v) => v.business?.review_count)
+    .filter((c) => c !== null && c !== undefined)
+  const mostReviews = reviews.length > 0 ? Math.max(...reviews) : null
+
+  const shipPrices = items
+    .map(getCheapestShippingPrice)
+    .filter((p) => p !== null && p !== undefined)
+  const cheapestShip = shipPrices.length > 0 ? Math.min(...shipPrices) : null
 
   const rows = [
     {
-      label: 'Match Score',
-      render: (item) => {
-        const isBest = item.match_score === bestMatchScore
+      label: 'Skor Ranking CBF',
+      isHighlighted: (v) => Number(v.ranking_score ?? 0) === bestScore,
+      render: (v) => {
+        const theme = getRankingScoreTheme(v.ranking_score)
+        const isBest = Number(v.ranking_score ?? 0) === bestScore
         return (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-base font-extrabold tabular-nums">
-              {item.match_score.toFixed(1)} / 100
+              {theme.percent.toFixed(1)}%
             </span>
             {isBest && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
                 <CheckCircle2 className="h-3 w-3" />
                 Skor Tertinggi
               </span>
@@ -50,147 +63,145 @@ export default function CompareModal({ isOpen, items, onClose, onRemoveItem }) {
           </div>
         )
       },
-      isHighlighted: (item) => item.match_score === bestMatchScore,
     },
     {
-      label: 'Harga Rata-rata / pcs',
-      render: (item) => {
-        const isBest = item.vendor.harga_rata2 === lowestPrice
+      label: 'Jarak dari Lokasi Anda',
+      isHighlighted: (v) =>
+        closestDist !== null && v.location?.distance_km === closestDist,
+      render: (v) => {
+        const d = v.location?.distance_km
+        if (d === null || d === undefined) return <span className="text-slate-400">-</span>
+        const isBest = closestDist !== null && d === closestDist
         return (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold tabular-nums">
-              {formatRupiah(item.vendor.harga_rata2)}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 font-bold tabular-nums">
+              <MapPin className="h-3.5 w-3.5 text-sky-600" />
+              {Number(d).toFixed(2).replace('.', ',')} km
             </span>
             {isBest && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                Termurah
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                Terdekat
               </span>
             )}
           </div>
         )
       },
-      isHighlighted: (item) => item.vendor.harga_rata2 === lowestPrice,
     },
     {
-      label: 'Rating Kualitas',
-      render: (item) => {
-        const isBest = item.vendor.rating === highestRating
+      label: 'Rating Google Maps',
+      isHighlighted: (v) =>
+        highestRating !== null && v.business?.rating === highestRating,
+      render: (v) => {
+        const r = v.business?.rating
+        if (r === null || r === undefined) return <span className="text-slate-400">-</span>
+        const isBest = highestRating !== null && r === highestRating
         return (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 font-bold tabular-nums">
               <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-              {item.vendor.rating.toFixed(1)} / 5.0
+              {Number(r).toFixed(1)} / 5.0
             </span>
             {isBest && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
                 Tertinggi
               </span>
             )}
           </div>
         )
       },
-      isHighlighted: (item) => item.vendor.rating === highestRating,
     },
     {
-      label: 'Lead Time',
-      render: (item) => {
-        const isBest = item.vendor.lead_time_hari === fastestLeadTime
+      label: 'Jumlah Ulasan',
+      isHighlighted: (v) =>
+        mostReviews !== null && v.business?.review_count === mostReviews,
+      render: (v) => {
+        const c = v.business?.review_count
+        if (c === null || c === undefined) return <span className="text-slate-400">-</span>
+        const isBest = mostReviews !== null && c === mostReviews
         return (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold tabular-nums">
-              {item.vendor.lead_time_hari} hari
-            </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-semibold tabular-nums">{c} ulasan</span>
             {isBest && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                Tercepat
-              </span>
-            )}
-          </div>
-        )
-      },
-      isHighlighted: (item) => item.vendor.lead_time_hari === fastestLeadTime,
-    },
-    {
-      label: 'Min. Order (MOQ)',
-      render: (item) => {
-        const isBest = item.vendor.min_order === lowestMoq
-        return (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold tabular-nums">
-              {item.vendor.min_order} pcs
-            </span>
-            {isBest && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-bold text-teal-800">
-                MOQ Terendah
-              </span>
-            )}
-          </div>
-        )
-      },
-      isHighlighted: (item) => item.vendor.min_order === lowestMoq,
-    },
-    {
-      label: 'Riwayat Transaksi',
-      render: (item) => {
-        const isBest =
-          mostTransactions > 0 && item.vendor.jumlah_transaksi === mostTransactions
-        return (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold tabular-nums">
-              {item.vendor.jumlah_transaksi > 0
-                ? `${item.vendor.jumlah_transaksi} transaksi`
-                : '0 (Belum ada)'}
-            </span>
-            {isBest && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-bold text-teal-800">
+              <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-bold text-teal-800">
                 Terbanyak
               </span>
             )}
           </div>
         )
       },
-      isHighlighted: (item) =>
-        mostTransactions > 0 && item.vendor.jumlah_transaksi === mostTransactions,
     },
     {
-      label: 'Lokasi',
-      render: (item) => (
-        <span className="inline-flex items-center gap-1 font-medium text-slate-700">
-          <MapPin className="h-3.5 w-3.5 text-slate-400" />
-          {item.vendor.lokasi}
-        </span>
-      ),
+      label: 'Ongkir Termurah',
+      isHighlighted: (v) =>
+        cheapestShip !== null && getCheapestShippingPrice(v) === cheapestShip,
+      render: (v) => {
+        const opt = v.shipping?.cheapest_options?.[0]
+        if (!opt) return <span className="text-xs text-slate-400">Tidak tersedia</span>
+        const isBest = cheapestShip !== null && Number(opt.total_price) === cheapestShip
+        return (
+          <div className="space-y-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-bold tabular-nums">
+                {formatRupiah(opt.total_price)}
+              </span>
+              {isBest && (
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                  Termurah
+                </span>
+              )}
+            </div>
+            <span className="block text-[11px] text-slate-500">
+              {opt.courier} · {opt.service}
+            </span>
+          </div>
+        )
+      },
+    },
+    {
+      label: 'Status & Harga Produk',
       isHighlighted: () => false,
-    },
-    {
-      label: 'Status Vendor',
-      render: (item) =>
-        item.vendor.status === 'baru' ? (
-          <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-            <Sparkles className="h-3 w-3" />
-            Kandidat Baru
+      render: (v) => (
+        <div className="space-y-0.5 text-xs">
+          <span className="font-semibold capitalize text-slate-800">
+            {(v.product?.match_status || 'not_found').replace(/_/g, ' ')}
           </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-            <Award className="h-3 w-3" />
-            Vendor Existing
+          <span className="block text-slate-600">
+            {formatRupiah(v.product?.price) || 'Harga perlu dikonfirmasi'}
           </span>
-        ),
-      isHighlighted: () => false,
+        </div>
+      ),
     },
     {
-      label: 'Keunggulan Utama',
-      render: (item) => (
-        <ul className="space-y-1 text-xs leading-relaxed text-slate-600">
-          {(item.vendor.keunggulan || []).map((point, idx) => (
-            <li key={idx} className="flex items-start gap-1.5">
-              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-              <span>{point}</span>
-            </li>
-          ))}
-        </ul>
-      ),
+      label: 'Kontak',
       isHighlighted: () => false,
+      render: (v) => (
+        <div className="space-y-1 text-xs text-slate-700">
+          <span className="flex items-center gap-1">
+            <Phone className="h-3 w-3 text-slate-400" />
+            {v.contact?.phone || 'Tidak tersedia'}
+          </span>
+          {v.contact?.website && (
+            <a
+              href={v.contact.website}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-emerald-700 hover:underline"
+            >
+              <Globe className="h-3 w-3" />
+              Kunjungi Website
+            </a>
+          )}
+        </div>
+      ),
+    },
+    {
+      label: 'Ringkasan Ulasan',
+      isHighlighted: () => false,
+      render: (v) => (
+        <p className="text-xs leading-relaxed text-slate-600">
+          {v.business?.review_summary || '-'}
+        </p>
+      ),
     },
   ]
 
@@ -206,18 +217,20 @@ export default function CompareModal({ isOpen, items, onClose, onRemoveItem }) {
         className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
               <Scale className="h-4 w-4" />
             </div>
             <div>
-              <h2 id="compare-modal-title" className="text-base font-bold text-slate-900 sm:text-lg">
+              <h2
+                id="compare-modal-title"
+                className="text-base font-bold text-slate-900 sm:text-lg"
+              >
                 Perbandingan Vendor Side-by-Side
               </h2>
               <p className="text-xs text-slate-500">
-                Sorotan hijau menandakan nilai terbaik pada setiap kriteria pengadaan.
+                Sorotan hijau menandakan nilai terbaik pada setiap kriteria.
               </p>
             </div>
           </div>
@@ -232,7 +245,6 @@ export default function CompareModal({ isOpen, items, onClose, onRemoveItem }) {
           </button>
         </div>
 
-        {/* Comparison Table */}
         <div className="overflow-auto p-4 sm:p-6">
           <table className="w-full min-w-[640px] border-collapse text-left text-sm">
             <thead>
@@ -240,7 +252,7 @@ export default function CompareModal({ isOpen, items, onClose, onRemoveItem }) {
                 <th className="w-44 py-3 pr-4 text-xs font-bold uppercase tracking-wider text-slate-500">
                   Kriteria
                 </th>
-                {items.map(({ vendor }) => (
+                {items.map((vendor) => (
                   <th
                     key={vendor.vendor_id}
                     className="min-w-52 px-4 py-3 align-top"
@@ -248,17 +260,17 @@ export default function CompareModal({ isOpen, items, onClose, onRemoveItem }) {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                          {vendor.kategori_produk} &middot; {vendor.vendor_id}
+                          Peringkat #{vendor.rank} &middot; {vendor.category}
                         </span>
                         <span className="mt-0.5 block text-sm font-bold text-slate-900">
-                          {vendor.nama}
+                          {vendor.name}
                         </span>
                       </div>
                       {items.length > 2 && (
                         <button
                           type="button"
                           onClick={() => onRemoveItem(vendor.vendor_id)}
-                          aria-label={`Keluarkan ${vendor.nama}`}
+                          aria-label={`Keluarkan ${vendor.name}`}
                           className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
                         >
                           <X className="h-3.5 w-3.5" />
@@ -276,18 +288,18 @@ export default function CompareModal({ isOpen, items, onClose, onRemoveItem }) {
                   <td className="py-3.5 pr-4 align-top text-xs font-semibold text-slate-600">
                     {row.label}
                   </td>
-                  {items.map((item) => {
-                    const highlighted = row.isHighlighted(item)
+                  {items.map((vendor) => {
+                    const highlighted = row.isHighlighted(vendor)
                     return (
                       <td
-                        key={`${row.label}-${item.vendor.vendor_id}`}
+                        key={`${row.label}-${vendor.vendor_id}`}
                         className={`px-4 py-3.5 align-top transition ${
                           highlighted
                             ? 'bg-emerald-50/70 text-emerald-950'
                             : 'text-slate-800'
                         }`}
                       >
-                        {row.render(item)}
+                        {row.render(vendor)}
                       </td>
                     )
                   })}
@@ -297,7 +309,6 @@ export default function CompareModal({ isOpen, items, onClose, onRemoveItem }) {
           </table>
         </div>
 
-        {/* Footer */}
         <div className="flex items-center justify-end border-t border-slate-200 bg-slate-50 px-5 py-3.5 sm:px-6">
           <button
             type="button"

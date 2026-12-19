@@ -22,16 +22,16 @@ export default function CompareBar({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {selectedItems.map(({ vendor }) => (
+            {selectedItems.map((vendor) => (
               <span
                 key={vendor.vendor_id}
                 className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200"
               >
-                <span className="max-w-36 truncate">{vendor.nama}</span>
+                <span className="max-w-36 truncate">{vendor.name}</span>
                 <button
                   type="button"
                   onClick={() => onRemoveItem(vendor.vendor_id)}
-                  aria-label={`Hapus ${vendor.nama} dari perbandingan`}
+                  aria-label={`Hapus ${vendor.name} dari perbandingan`}
                   className="rounded-full p-0.5 text-slate-400 transition hover:bg-slate-700 hover:text-white"
                 >
                   <X className="h-3 w-3" />

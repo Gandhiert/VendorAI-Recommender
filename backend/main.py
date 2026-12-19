@@ -1,30 +1,48 @@
-"""Entry point FastAPI untuk VendorAI-Recommender (Studi Kasus Pengadaan Firaza)."""
+"""Entry point FastAPI terpadu untuk VendorAI-Recommender (Tahap 5).
+
+Menggabungkan:
+- Agentic Procurement Orchestrator (`POST /api/v1/recommendations`) dengan dukungan
+  mode Live (MongoDB Atlas + LangGraph + ML + Google Places + Ongkir) maupun
+  mode Simulasi lokal bila MONGODB_URI belum dikonfigurasi.
+- Persistensi riwayat rekomendasi (`recommendation_history`) di Neon PostgreSQL
+  (atau SQLite lokal fallback).
+- Endpoint legacy Tahap 1–4 tetap dipertahankan agar kompatibel mundur.
+"""
 
 from __future__ import annotations
 
 import os
 import re
+import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query, status as http_status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, status as http_status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 try:
     from backend.database import Base, SessionLocal, engine, get_db, get_db_info
-    from backend.models import SearchHistoryORM, VendorORM
+    from backend.db_models import RecommendationHistoryORM, SearchHistoryORM, VendorORM
+    from backend.orchestrator_bridge import (
+        get_orchestrator_health_info,
+        run_recommendation,
+        startup_orchestrator,
+    )
     from backend.schemas import (
         DeleteResponse,
         GenerateExplanationRequest,
         GenerateExplanationResponse,
         HealthResponse,
+        OrchestratorRequest,
+        PublicRecommendationResponse,
+        RecommendationHistoryItem,
+        RecommendationHistoryListResponse,
         RecommendationRequest,
         RecommendationResponse,
-        SearchHistoryItem,
-        SearchHistoryListResponse,
         Vendor,
         VendorCreateRequest,
         VendorListResponse,
@@ -34,16 +52,23 @@ try:
     from backend.services.ranking_service import load_mock_vendors, rank_vendors
 except ImportError:
     from database import Base, SessionLocal, engine, get_db, get_db_info
-    from models import SearchHistoryORM, VendorORM
+    from db_models import RecommendationHistoryORM, SearchHistoryORM, VendorORM
+    from orchestrator_bridge import (
+        get_orchestrator_health_info,
+        run_recommendation,
+        startup_orchestrator,
+    )
     from schemas import (
         DeleteResponse,
         GenerateExplanationRequest,
         GenerateExplanationResponse,
         HealthResponse,
+        OrchestratorRequest,
+        PublicRecommendationResponse,
+        RecommendationHistoryItem,
+        RecommendationHistoryListResponse,
         RecommendationRequest,
         RecommendationResponse,
-        SearchHistoryItem,
-        SearchHistoryListResponse,
         Vendor,
         VendorCreateRequest,
         VendorListResponse,
@@ -53,8 +78,8 @@ except ImportError:
     from services.ranking_service import load_mock_vendors, rank_vendors
 
 
-def _seed_vendors_if_empty() -> None:
-    """Membuat tabel jika belum ada dan mengisi seed 15 vendor mock bila tabel kosong."""
+def _init_database_and_seed() -> None:
+    """Membuat tabel SQLAlchemy jika belum ada dan mengisi seed vendor awal bila kosong."""
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
@@ -87,22 +112,23 @@ def _seed_vendors_if_empty() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    _seed_vendors_if_empty()
+    _init_database_and_seed()
+    startup_orchestrator()
     yield
 
 
 app = FastAPI(
     title="VendorAI-Recommender API",
     description=(
-        "Backend API untuk sistem rekomendasi vendor pengadaan Firaza "
-        "(Handuk, Sajadah, dan bahan/packaging Hampers) terhubung ke database "
-        "PostgreSQL (Neon) dengan fallback SQLite lokal."
+        "Backend API terpadu untuk sistem rekomendasi vendor pengadaan Firaza "
+        "(Agentic AI Orchestrator: MongoDB Atlas Vector Search, Model Curation & "
+        "Hybrid CBF, Enrichment Bisnis/Produk/Ongkir, serta riwayat Neon PostgreSQL)."
     ),
-    version="1.1.0",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
-# Aktifkan CORS agar frontend Vite (http://localhost:5173) dapat mengakses backend tanpa error
+# Aktifkan CORS agar frontend Vite lokal & Vercel dapat mengakses backend tanpa error
 _DEFAULT_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -110,15 +136,17 @@ _DEFAULT_ORIGINS = [
     "http://127.0.0.1:4173",
 ]
 _env_origins = [
-    origin.strip()
+    origin.strip().rstrip("/")
     for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
 ]
 ALLOWED_ORIGINS = list(dict.fromkeys(_DEFAULT_ORIGINS + _env_origins))
+_origin_regex = os.getenv("ALLOWED_ORIGIN_REGEX", "").strip() or None
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=_origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -145,42 +173,186 @@ def _generate_next_vendor_id(db: Session) -> str:
     return candidate
 
 
+@app.get("/", tags=["System"])
+def root() -> dict[str, str]:
+    """Halaman status ringkas agar domain root tidak mengembalikan 404."""
+    return {
+        "service": "VendorAI-Recommender API",
+        "version": "2.0.0",
+        "docs": "/docs",
+        "health": "/api/health",
+        "recommend_endpoint": "POST /api/v1/recommendations",
+    }
+
+
 @app.get("/api/health", response_model=HealthResponse, tags=["System"])
 def health_check(db: Session = Depends(get_db)) -> HealthResponse:
-    """Cek status layanan backend, jenis database aktif, dan total vendor."""
+    """Cek status layanan backend, database aktif, dan kesiapan Orchestrator AI."""
     db_info = get_db_info()
+    orch_info = get_orchestrator_health_info()
     total_vendors = db.query(func.count(VendorORM.vendor_id)).scalar() or 0
     return HealthResponse(
         status="ok",
-        mode="mock",
+        mode=orch_info["orchestrator_mode"],
         database_type=db_info["database_type"],
         total_vendors=int(total_vendors),
+        orchestrator_mode=orch_info["orchestrator_mode"],
+        mongodb_configured=orch_info["mongodb_configured"],
+        llm_configured=orch_info["llm_configured"],
+        curation_model_loaded=orch_info["curation_model_loaded"],
+        ranking_model_loaded=orch_info["ranking_model_loaded"],
     )
 
 
-@app.get("/api/vendors", response_model=VendorListResponse, tags=["Vendors"])
+# ============================================================================
+# Endpoint Utama Tahap 5 — Agentic Orchestrator (/api/v1/recommendations)
+# ============================================================================
+
+
+@app.post(
+    "/api/v1/recommendations",
+    response_model=PublicRecommendationResponse,
+    tags=["Agentic Orchestrator"],
+)
+@app.post(
+    "/api/v1/recommend",
+    response_model=PublicRecommendationResponse,
+    include_in_schema=False,
+)
+async def create_orchestrator_recommendation(
+    payload: OrchestratorRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    """Jalankan pipeline rekomendasi Agentic AI & simpan riwayat ke Neon PostgreSQL."""
+    payload_dict = payload.model_dump(mode="json")
+    request_id_header = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+
+    http_code, body, active_mode = await run_recommendation(
+        payload_dict,
+        request_id_header=request_id_header,
+    )
+
+    # Simpan riwayat rekomendasi valid (HTTP 200) ke Neon PostgreSQL agar bisa dibuka ulang instan
+    if http_code == 200 and isinstance(body, dict) and body.get("request_id"):
+        vendors = body.get("vendors") or []
+        top_vendor = vendors[0] if vendors else None
+        req_id = str(body["request_id"])
+        existing_row = (
+            db.query(RecommendationHistoryORM)
+            .filter(RecommendationHistoryORM.request_id == req_id)
+            .first()
+        )
+        if existing_row is None:
+            entry = RecommendationHistoryORM(
+                request_id=req_id,
+                category=payload.product.category.strip().lower(),
+                keyword=payload.product.keyword.strip(),
+                quantity=payload.product.quantity,
+                unit=payload.product.unit,
+                address_text=payload.user_location.address_text,
+                latitude=payload.user_location.latitude,
+                longitude=payload.user_location.longitude,
+                max_distance_km=payload.max_distance_km,
+                status=str(body.get("status") or "success"),
+                total_vendors=len(vendors),
+                top_vendor_name=top_vendor.get("name") if isinstance(top_vendor, dict) else None,
+                top_ranking_score=(
+                    float(top_vendor["ranking_score"])
+                    if isinstance(top_vendor, dict) and top_vendor.get("ranking_score") is not None
+                    else None
+                ),
+                mode=active_mode,
+                request_payload=payload_dict,
+                response_payload=body,
+                created_at=datetime.now(timezone.utc),
+            )
+            db.add(entry)
+            db.commit()
+
+    return JSONResponse(status_code=http_code, content=body)
+
+
+@app.get(
+    "/api/v1/recommendations/{request_id}",
+    response_model=PublicRecommendationResponse,
+    tags=["Agentic Orchestrator"],
+)
+def get_orchestrator_recommendation_by_id(
+    request_id: str,
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    """Mengambil kembali hasil rekomendasi tersimpan berdasarkan request_id."""
+    entry = (
+        db.query(RecommendationHistoryORM)
+        .filter(RecommendationHistoryORM.request_id == request_id)
+        .first()
+    )
+    if entry is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail=f"Rekomendasi dengan request_id '{request_id}' tidak ditemukan.",
+        )
+    return JSONResponse(status_code=200, content=entry.response_payload)
+
+
+@app.get("/api/history", response_model=RecommendationHistoryListResponse, tags=["Search History"])
+def get_search_history(db: Session = Depends(get_db)) -> RecommendationHistoryListResponse:
+    """Mengembalikan 10 riwayat pencarian rekomendasi Agentic AI terbaru dari Neon."""
+    rows = (
+        db.query(RecommendationHistoryORM)
+        .order_by(RecommendationHistoryORM.created_at.desc(), RecommendationHistoryORM.id.desc())
+        .limit(10)
+        .all()
+    )
+    items = [RecommendationHistoryItem.model_validate(row) for row in rows]
+    return RecommendationHistoryListResponse(history=items, total=len(items))
+
+
+@app.delete("/api/history/{history_id}", response_model=DeleteResponse, tags=["Search History"])
+def delete_search_history(
+    history_id: int,
+    db: Session = Depends(get_db),
+) -> DeleteResponse:
+    """Menghapus satu entri riwayat pencarian berdasarkan ID."""
+    entry = (
+        db.query(RecommendationHistoryORM)
+        .filter(RecommendationHistoryORM.id == history_id)
+        .first()
+    )
+    if entry is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail=f"Riwayat pencarian dengan ID {history_id} tidak ditemukan.",
+        )
+
+    db.delete(entry)
+    db.commit()
+    return DeleteResponse(
+        deleted=True,
+        id=history_id,
+        message=f"Riwayat pencarian #{history_id} berhasil dihapus.",
+    )
+
+
+# ============================================================================
+# Endpoint Legacy (Tahap 1–4) — Dipertahankan untuk kompatibilitas mundur
+# ============================================================================
+
+
+@app.get("/api/vendors", response_model=VendorListResponse, tags=["Legacy Catalog"])
 def list_vendors(
-    status: Optional[str] = Query(
-        default=None,
-        description="Filter status vendor opsional: 'existing' atau 'baru'",
-    ),
-    kategori: Optional[str] = Query(
-        default=None,
-        description="Filter kategori produk opsional: 'Handuk', 'Sajadah', atau 'Hampers'",
-    ),
+    status: Optional[str] = Query(default=None),
+    kategori: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
 ) -> VendorListResponse:
-    """Mengembalikan daftar vendor dari database dengan filter opsional."""
     query = db.query(VendorORM)
-
     if status and status.strip():
         query = query.filter(func.lower(VendorORM.status) == status.strip().lower())
-
     if kategori and kategori.strip():
         normalized_cat = kategori.strip().lower()
         if normalized_cat not in {"semua", "all"}:
             query = query.filter(func.lower(VendorORM.kategori_produk) == normalized_cat)
-
     rows = query.order_by(VendorORM.vendor_id.asc()).all()
     vendors = [Vendor.model_validate(row) for row in rows]
     return VendorListResponse(vendors=vendors, total=len(vendors))
@@ -190,26 +362,23 @@ def list_vendors(
     "/api/vendors",
     response_model=Vendor,
     status_code=http_status.HTTP_201_CREATED,
-    tags=["Vendors"],
+    tags=["Legacy Catalog"],
 )
 def create_vendor(
     payload: VendorCreateRequest,
     db: Session = Depends(get_db),
 ) -> Vendor:
-    """Menambahkan vendor baru ke katalog database (auto-generate vendor_id jika kosong)."""
     vendor_id = (
         payload.vendor_id.strip()
         if payload.vendor_id and payload.vendor_id.strip()
         else _generate_next_vendor_id(db)
     )
-
     existing = db.query(VendorORM).filter(VendorORM.vendor_id == vendor_id).first()
     if existing is not None:
         raise HTTPException(
             status_code=http_status.HTTP_409_CONFLICT,
             detail=f"Vendor dengan vendor_id '{vendor_id}' sudah terdaftar.",
         )
-
     cleaned_keunggulan = [item.strip() for item in payload.keunggulan if item and item.strip()]
     new_vendor = VendorORM(
         vendor_id=vendor_id,
@@ -231,43 +400,39 @@ def create_vendor(
     return Vendor.model_validate(new_vendor)
 
 
-@app.patch(
-    "/api/vendors/{vendor_id}/status",
-    response_model=Vendor,
-    tags=["Vendors"],
-)
+@app.patch("/api/vendors/{vendor_id}/status", response_model=Vendor, tags=["Legacy Catalog"])
 def update_vendor_status(
     vendor_id: str,
     payload: VendorStatusUpdateRequest,
     db: Session = Depends(get_db),
 ) -> Vendor:
-    """Mengubah status vendor (mis. mempromosikan kandidat 'baru' menjadi 'existing')."""
     vendor = db.query(VendorORM).filter(VendorORM.vendor_id == vendor_id).first()
     if vendor is None:
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,
             detail=f"Vendor '{vendor_id}' tidak ditemukan.",
         )
-
     vendor.status = payload.status
     db.commit()
     db.refresh(vendor)
     return Vendor.model_validate(vendor)
 
 
-@app.post("/api/recommendations", response_model=RecommendationResponse, tags=["Recommendations"])
-def get_recommendations(
+@app.post("/api/recommendations", response_model=RecommendationResponse, tags=["Legacy Catalog"])
+def get_legacy_recommendations(
     request: RecommendationRequest,
     db: Session = Depends(get_db),
 ) -> RecommendationResponse:
-    """Meranking vendor berstatus 'existing' dari database dan menyimpan ke search_history."""
     all_vendors = _fetch_all_vendors_from_db(db)
     result = rank_vendors(request=request, target_status="existing", vendors=all_vendors)
-
     top_item = result.recommendations[0] if result.recommendations else None
     history_entry = SearchHistoryORM(
         kebutuhan_teks=request.kebutuhan_teks.strip(),
-        kategori=request.kategori if request.kategori and request.kategori.lower() not in {"semua", "all"} else None,
+        kategori=(
+            request.kategori
+            if request.kategori and request.kategori.lower() not in {"semua", "all"}
+            else None
+        ),
         budget_maksimal=request.budget_maksimal,
         max_lead_time_hari=request.max_lead_time_hari,
         jumlah_kebutuhan=request.jumlah_kebutuhan,
@@ -278,16 +443,14 @@ def get_recommendations(
     )
     db.add(history_entry)
     db.commit()
-
     return result
 
 
-@app.post("/api/discover-vendors", response_model=RecommendationResponse, tags=["Recommendations"])
-def discover_new_vendors(
+@app.post("/api/discover-vendors", response_model=RecommendationResponse, tags=["Legacy Catalog"])
+def discover_legacy_new_vendors(
     request: RecommendationRequest,
     db: Session = Depends(get_db),
 ) -> RecommendationResponse:
-    """Mencari dan meranking kandidat vendor berstatus 'baru' dari database."""
     all_vendors = _fetch_all_vendors_from_db(db)
     return rank_vendors(request=request, target_status="baru", vendors=all_vendors)
 
@@ -295,43 +458,9 @@ def discover_new_vendors(
 @app.post(
     "/api/generate-explanation",
     response_model=GenerateExplanationResponse,
-    tags=["GenAI Explanation"],
+    tags=["Legacy Catalog"],
 )
-def generate_explanation(request: GenerateExplanationRequest) -> GenerateExplanationResponse:
-    """Menghasilkan penjelasan rekomendasi yang grounded pada data vendor dan kebutuhan user."""
+def generate_legacy_explanation(
+    request: GenerateExplanationRequest,
+) -> GenerateExplanationResponse:
     return generate_vendor_explanation(request=request)
-
-
-@app.get("/api/history", response_model=SearchHistoryListResponse, tags=["Search History"])
-def get_search_history(db: Session = Depends(get_db)) -> SearchHistoryListResponse:
-    """Mengembalikan 10 riwayat pencarian rekomendasi terbaru."""
-    rows = (
-        db.query(SearchHistoryORM)
-        .order_by(SearchHistoryORM.created_at.desc(), SearchHistoryORM.id.desc())
-        .limit(10)
-        .all()
-    )
-    items = [SearchHistoryItem.model_validate(row) for row in rows]
-    return SearchHistoryListResponse(history=items, total=len(items))
-
-
-@app.delete("/api/history/{history_id}", response_model=DeleteResponse, tags=["Search History"])
-def delete_search_history(
-    history_id: int,
-    db: Session = Depends(get_db),
-) -> DeleteResponse:
-    """Menghapus satu entri riwayat pencarian berdasarkan ID."""
-    entry = db.query(SearchHistoryORM).filter(SearchHistoryORM.id == history_id).first()
-    if entry is None:
-        raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND,
-            detail=f"Riwayat pencarian dengan ID {history_id} tidak ditemukan.",
-        )
-
-    db.delete(entry)
-    db.commit()
-    return DeleteResponse(
-        deleted=True,
-        id=history_id,
-        message=f"Riwayat pencarian #{history_id} berhasil dihapus.",
-    )

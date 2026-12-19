@@ -1,7 +1,14 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 
 @layer base {
   body {
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   }
+}
+
+/* Pastikan peta Leaflet tidak menutupi modal / drawer z-50 */
+.leaflet-container {
+  z-index: 10 !important;
+  font-family: inherit;
 }

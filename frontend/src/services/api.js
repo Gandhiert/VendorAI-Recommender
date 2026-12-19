@@ -1,6 +1,6 @@
 /**
- * Layanan API untuk menghubungkan Frontend React ke Backend FastAPI VendorAI-Recommender.
- * Semua nama field request/response disinkronkan 100% dengan backend/schemas.py.
+ * Layanan API untuk menghubungkan Frontend React ke Backend FastAPI terpadu
+ * (Agentic Procurement Orchestrator + Riwayat Neon PostgreSQL).
  */
 
 export const API_BASE_URL = (
@@ -8,10 +8,12 @@ export const API_BASE_URL = (
 ).replace(/\/+$/, '')
 
 /**
- * Helper request JSON dengan penanganan error koneksi backend yang jelas.
+ * Helper request JSON dengan timeout terkontrol (default 15s, 120s untuk AI pipeline).
  */
-async function requestJson(path, options = {}) {
+async function requestJson(path, options = {}, timeoutMs = 15000) {
   const url = `${API_BASE_URL}${path}`
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
 
   let response
   try {
@@ -20,21 +22,33 @@ async function requestJson(path, options = {}) {
         'Content-Type': 'application/json',
         ...(options.headers || {}),
       },
+      signal: controller.signal,
       ...options,
     })
-  } catch {
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      const timeoutError = new Error(
+        'Proses rekomendasi AI melebihi batas waktu (120 detik). Silakan coba lagi atau persempit radius pencarian.'
+      )
+      timeoutError.isTimeout = true
+      throw timeoutError
+    }
     const connectionError = new Error(
-      `Tidak dapat terhubung ke server backend di ${API_BASE_URL}. Pastikan FastAPI sudah dijalankan dengan perintah: uvicorn backend.main:app --reload --port 8000`
+      `Tidak dapat terhubung ke server backend di ${API_BASE_URL}. Pastikan server FastAPI sudah aktif.`
     )
     connectionError.isConnectionError = true
     throw connectionError
+  } finally {
+    clearTimeout(timeoutId)
   }
 
   if (!response.ok) {
     let detail = `Permintaan gagal dengan status HTTP ${response.status}.`
     try {
       const errorData = await response.json()
-      if (typeof errorData?.detail === 'string') {
+      if (typeof errorData?.message === 'string' && errorData.message) {
+        detail = errorData.message
+      } else if (typeof errorData?.detail === 'string' && errorData.detail) {
         detail = errorData.detail
       } else if (Array.isArray(errorData?.detail) && errorData.detail.length > 0) {
         detail = errorData.detail
@@ -51,97 +65,53 @@ async function requestJson(path, options = {}) {
 }
 
 /**
- * Cek koneksi layanan backend (GET /api/health).
+ * Cek status backend, database aktif (PostgreSQL/SQLite), dan mode Orchestrator AI.
  */
 export function checkBackendHealth() {
-  return requestJson('/api/health', { method: 'GET' })
+  return requestJson('/api/health', { method: 'GET' }, 15000)
 }
 
 /**
- * Ambil daftar katalog vendor (GET /api/vendors).
+ * Jalankan rekomendasi Agentic AI (POST /api/v1/recommendations).
+ * Timeout 120 detik karena pipeline live (Vector Search + ML + Places + Web AI + Ongkir)
+ * dapat memakan waktu 15–50 detik.
  */
-export function fetchVendors({ status, kategori } = {}) {
-  const params = new URLSearchParams()
-  if (status) params.set('status', status)
-  if (kategori && kategori !== 'Semua') params.set('kategori', kategori)
-  const queryString = params.toString()
-  return requestJson(`/api/vendors${queryString ? `?${queryString}` : ''}`, {
-    method: 'GET',
-  })
+export function fetchOrchestratorRecommendations(payload) {
+  return requestJson(
+    '/api/v1/recommendations',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    120000
+  )
 }
 
 /**
- * Cari & ranking vendor berstatus 'existing' (POST /api/recommendations).
+ * Ambil kembali hasil rekomendasi tersimpan berdasarkan request_id (instan dari Neon).
  */
-export function fetchRecommendations(payload) {
-  return requestJson('/api/recommendations', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  })
+export function fetchRecommendationById(requestId) {
+  return requestJson(
+    `/api/v1/recommendations/${encodeURIComponent(requestId)}`,
+    { method: 'GET' },
+    15000
+  )
 }
 
 /**
- * Cari & ranking kandidat vendor berstatus 'baru' (POST /api/discover-vendors).
- */
-export function discoverNewVendors(payload) {
-  return requestJson('/api/discover-vendors', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  })
-}
-
-/**
- * Hasilkan penjelasan AI yang grounded ke data vendor (POST /api/generate-explanation).
- */
-export function generateVendorExplanation({
-  kebutuhan_user,
-  vendor,
-  match_score,
-  score_breakdown,
-}) {
-  return requestJson('/api/generate-explanation', {
-    method: 'POST',
-    body: JSON.stringify({
-      kebutuhan_user,
-      vendor,
-      match_score,
-      score_breakdown,
-    }),
-  })
-}
-
-/**
- * Tambah vendor baru ke katalog database (POST /api/vendors).
- */
-export function createVendor(payload) {
-  return requestJson('/api/vendors', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  })
-}
-
-/**
- * Ubah status vendor ('baru' <-> 'existing') secara permanen di database (PATCH /api/vendors/{id}/status).
- */
-export function updateVendorStatus(vendorId, status) {
-  return requestJson(`/api/vendors/${encodeURIComponent(vendorId)}/status`, {
-    method: 'PATCH',
-    body: JSON.stringify({ status }),
-  })
-}
-
-/**
- * Ambil 10 riwayat pencarian rekomendasi terbaru (GET /api/history).
+ * Ambil 10 riwayat pencarian rekomendasi terbaru dari Neon PostgreSQL.
  */
 export function fetchSearchHistory() {
-  return requestJson('/api/history', { method: 'GET' })
+  return requestJson('/api/history', { method: 'GET' }, 15000)
 }
 
 /**
- * Hapus satu item riwayat pencarian berdasarkan ID (DELETE /api/history/{id}).
+ * Hapus satu item riwayat pencarian berdasarkan ID.
  */
 export function deleteSearchHistory(historyId) {
-  return requestJson(`/api/history/${encodeURIComponent(historyId)}`, {
-    method: 'DELETE',
-  })
+  return requestJson(
+    `/api/history/${encodeURIComponent(historyId)}`,
+    { method: 'DELETE' },
+    15000
+  )
 }

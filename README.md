@@ -1,145 +1,135 @@
 # VendorAI-Recommender — Asisten Pengadaan Firaza
 
-**VendorAI-Recommender** adalah sistem rekomendasi vendor pengadaan B2B berbasis AI untuk proyek **Capstone Asah 2026** dengan studi kasus tim pengadaan **Firaza** (produk utama: **Handuk**, **Sajadah**, dan **bahan/packaging Hampers**).
+**VendorAI-Recommender** adalah sistem rekomendasi vendor pengadaan B2B berbasis **Agentic AI** untuk proyek **Capstone Asah 2026** (studi kasus pengadaan **Firaza**: **Handuk**, **Sarung**, dan **Kardus/Packaging Hampers**).
 
-Aplikasi ini sudah terhubung penuh dengan **PostgreSQL (Neon)** (dengan **fallback otomatis ke SQLite lokal** jika `DATABASE_URL` belum diisi) sehingga seluruh tim dapat menjalankan aplikasi dengan mudah, sekaligus siap diintegrasikan langsung dengan model ranking **Tim Data Science** dan LLM explanation **Tim GenAI**.
+### Live Production
+- **Web Aplikasi (Vercel):** https://vendor-ai-nu.vercel.app
+- **API & Swagger UI (Railway):** https://vendorai-recommender-production.up.railway.app/docs
 
 ---
 
 ## Status Pengembangan (Roadmap)
 
-- [x] **Tahap 1**: Arsitektur backend FastAPI modular + kontrak Pydantic + mock ranking & grounded explanation
-- [x] **Tahap 2**: Dashboard Frontend React + Vite + Tailwind CSS (Compare View, AI Explanation Drawer, Discover New Vendors)
+- [x] **Tahap 1**: Arsitektur backend FastAPI modular + kontrak Pydantic
+- [x] **Tahap 2**: Dashboard Frontend React + Vite + Tailwind CSS + Compare View
 - [x] **Tahap 3**: Dokumentasi & Panduan Integrasi Tim ([`docs/TEAM_INTEGRATION_GUIDE.md`](docs/TEAM_INTEGRATION_GUIDE.md))
-- [x] **Tahap 4**: Persistensi Database **PostgreSQL (Neon)** + fallback SQLite lokal, auto-seeding katalog, riwayat pencarian, tambah vendor baru, dan promosi kandidat baru → vendor existing
-- [ ] **Tahap 5**: Integrasi Model ML Ranking (Tim Data Science) & Gemini API Explanation (Tim GenAI)
+- [x] **Tahap 4**: Persistensi Database **Neon PostgreSQL** + fallback SQLite lokal
+- [x] **Tahap 5**: Integrasi penuh **Agentic Procurement Orchestrator** (MongoDB Atlas Vector Search, Model 1 Curation `.joblib`, Google Places Fallback, Model 2 Hybrid CBF `.joblib`, Parallel Enrichment Bisnis/Produk/Ongkir, Review Summarizer & Synthesis LLM) + Peta Lokasi Interaktif (Leaflet/OSM) & Geolocation
 
 ---
 
-## Fitur Utama
+## Arsitektur Sistem Terpadu
 
-- **Persistensi Database PostgreSQL (Neon) + Fallback SQLite Lokal**: Otomatis membaca `DATABASE_URL` dari `backend/.env` dengan proteksi auto-suspend Neon (`pool_pre_ping=True`, `pool_recycle=300`), serta auto-seeding 15 vendor Firaza saat database masih kosong.
-- **Form Kebutuhan Pengadaan Pintar**: Input deskripsi bebas, 3 tombol **Contoh Cepat** (*Handuk Bordir*, *Sajadah Travel*, *Box Hampers*), filter kategori (`Semua`, `Handuk`, `Sajadah`, `Hampers`), batas budget maksimal per pcs, target lead time maksimal, dan jumlah kebutuhan (pcs).
-- **Deteksi Typo, Sinonim & Peringatan Kategori**: Backend mendukung toleransi typo & sinonim domain Firaza (mis. `"sejadah"` → `"Sajadah"`, `"towel"` → `"Handuk"`, `"parsel"`/`"hardbox"` → `"Hampers"`) serta deteksi kategori otomatis saat filter `Semua` aktif. Frontend juga menampilkan peringatan 1-klik bila teks kebutuhan bertolak belakang dengan filter kategori aktif.
-- **Ranking Vendor Existing (`POST /api/recommendations`)**: Menampilkan kartu peringkat vendor dengan `match_score` (0–100), metrik kunci, serta rincian visual `score_breakdown` (*Harga*, *Kualitas*, *Lead Time*, *Riwayat*).
-- **Pencarian & Promosi Kandidat Vendor Baru (`POST /api/discover-vendors` & `PATCH /api/vendors/{id}/status`)**: Temukan kandidat vendor baru (0 transaksi historis), lalu klik **"Simpan ke Vendor Existing"** untuk menyimpannya permanen sebagai mitra existing di database.
-- **Tambah Vendor Baru (`POST /api/vendors`)**: Modal **"+ Tambah Vendor"** di header untuk menambahkan pemasok baru langsung ke katalog database.
-- **Riwayat Pencarian Terakhir (`GET /api/history` & `DELETE /api/history/{id}`)**: Setiap pencarian otomatis tersimpan; klik salah satu riwayat untuk mengisi ulang form dan mengulang pencarian dalam 1 klik.
-- **Perbandingan Vendor Side-by-Side (Compare View)**: Pilih 2–3 vendor lintas existing & kandidat baru untuk membandingkan seluruh kriteria berdampingan dengan highlight otomatis nilai terbaik.
-- **Penjelasan AI Grounded (`POST /api/generate-explanation`)**: Panel drawer yang menampilkan *Ringkasan Rekomendasi*, *Alasan Cocok*, dan *Catatan Risiko & Pertimbangan* yang 100% berpijak pada angka aktual vendor.
+```text
+React + Vite + Tailwind + Leaflet (Vercel)
+      │  POST /api/v1/recommendations
+      │  GET  /api/v1/recommendations/{request_id}
+      │  GET/DELETE /api/history, GET /api/health
+      ▼
+Unified FastAPI Backend (Railway — Root Directory: /backend)
+      ├── Neon PostgreSQL (riwayat rekomendasi `recommendation_history` + cache hasil instan)
+      └── Agentic AI Orchestrator (`backend/app/`, LangGraph)
+            ├── MongoDB Atlas Vector Search (`vendors` 120 data + 384-dim embeddings)
+            ├── Model 1 Curation (`backend/models/curation/firaza_vendor_classifier.joblib`)
+            ├── Fallback Discovery via Google Places API
+            ├── Model 2 Ranking Hybrid CBF (`backend/models/ranking-cbf/vendor_cbf_artifact.joblib`)
+            ├── Enrichment Paralel (Google Places, AI Web Extractor, Ongkir `api.co.id`)
+            └── Review Summarizer & Synthesis Agent (OpenRouter / OpenAI-compatible LLM)
+```
+
+> **Mode Dual Otomatis:** Jika `MONGODB_URI` sudah diisi di `backend/.env` / Railway Variables, backend otomatis berjalan dalam **Mode Live Orchestrator**. Jika belum diisi (misal saat testing lokal cepat), backend otomatis fallback ke **Mode Simulasi** dengan format JSON 100% identik `PublicRecommendationResponse`.
 
 ---
 
-## Arsitektur & Struktur Folder
+## Struktur Folder
 
 ```text
 VendorAI-Recommender/
-├── README.md                              # Dokumentasi utama proyek
+├── README.md
 ├── docs/
-│   └── TEAM_INTEGRATION_GUIDE.md          # Kontrak API & panduan handover Tim DS & GenAI
-├── backend/                               # FastAPI + SQLAlchemy 2.0 + Pydantic v2
-│   ├── main.py                            # Entry point FastAPI, lifespan auto-seed, CORS, & endpoints
-│   ├── database.py                        # Koneksi PostgreSQL (Neon / psycopg v3) & fallback SQLite
-│   ├── models.py                          # ORM Models: tabel `vendors` dan `search_history`
-│   ├── schemas.py                         # Kontrak formal Request/Response API (Pydantic)
-│   ├── requirements.txt                   # Daftar dependency Python backend
-│   ├── .env.example                       # Template variabel environment (DB, Gemini API, CORS)
-│   ├── data/
-│   │   └── mock_vendors.json              # Data seed awal 15 vendor Indonesia (10 existing, 5 baru)
-│   ├── services/
-│   │   ├── ranking_service.py             # [TITIK INTEGRASI DATA SCIENCE] Logika ranking mock
-│   │   └── genai_service.py               # [TITIK INTEGRASI GENAI] Logika penjelasan grounded mock
+│   └── TEAM_INTEGRATION_GUIDE.md
+├── backend/                                 # FastAPI + SQLAlchemy + LangGraph Orchestrator
+│   ├── main.py                              # Unified FastAPI app, CORS, & endpoints
+│   ├── orchestrator_bridge.py               # Bridge otomatis: Live AI / Remote / Simulasi
+│   ├── database.py                          # Koneksi Neon PostgreSQL + fallback SQLite
+│   ├── db_models.py                         # ORM Models (`recommendation_history`, `vendors`, dll.)
+│   ├── schemas.py                           # Kontrak Pydantic v2 (`OrchestratorRequest` & `PublicRecommendationResponse`)
+│   ├── requirements.txt                     # Dependency terpadu (tanpa Gradio agar ringan)
+│   ├── .python-version                      # Pin Python 3.12 untuk Railway
+│   ├── .env.example                         # Template seluruh environment variable
+│   ├── app/                                 # Paket Agentic Pipeline (LangGraph, Agents, Services, Tools)
+│   ├── models/                              # Artefak ML (.joblib) Model 1 Curation & Model 2 Hybrid CBF
+│   ├── dataset/                             # Dataset bersih (`handuk_sarung_kardus_combine_clean.xlsx`)
+│   ├── data/                                # `district_code_mapping.json` & `mock_vendors.json`
+│   ├── scripts/                             # `init_mongodb_indexes.py` & `seed_mongodb_vectors.py`
 │   └── tests/
-│       └── test_api.py                    # Suite verifikasi otomatis (SQLite sementara terisolasi)
-└── frontend/                              # React 19 + Vite + Tailwind CSS v4 + Lucide Icons
-    ├── .env.example                       # Template VITE_API_BASE_URL
-    ├── package.json
-    ├── vite.config.js
+│       └── test_api.py                      # Suite pengujian otomatis (SQLite sementara + simulasi)
+└── frontend/                                # React 19 + Vite + Tailwind CSS v4 + Leaflet
+    ├── .env.example
     └── src/
-        ├── App.jsx                        # Orkestrasi dashboard, state, modal, drawer & toast
-        ├── services/
-        │   └── api.js                     # Klien HTTP fetch ke FastAPI
-        ├── utils/
-        │   └── formatters.js              # Format Rupiah, deteksi kategori, preset Contoh Cepat
+        ├── App.jsx
+        ├── services/api.js
+        ├── utils/formatters.js
         └── components/
-            ├── Header.jsx                 # Header dashboard, badge status API/DB, & tombol Tambah Vendor
-            ├── ProcurementForm.jsx        # Form spesifikasi kebutuhan & peringatan kategori
-            ├── SearchHistory.jsx          # Panel riwayat pencarian terakhir (replay & hapus)
-            ├── AddVendorModal.jsx         # Modal tambah vendor baru ke database
-            ├── VendorCard.jsx             # Kartu ranking vendor, Compare, AI & Simpan ke Existing
-            ├── VendorSkeleton.jsx         # Loading skeleton state
-            ├── CompareBar.jsx             # Floating bar bawah (2–3 vendor dipilih)
-            ├── CompareModal.jsx           # Modal perbandingan side-by-side
-            └── ExplanationDrawer.jsx      # Drawer penjelasan AI grounded
+            ├── Header.jsx                   # Indikator status API, Mode AI (Live/Simulasi), & Neon DB
+            ├── ProcurementForm.jsx          # Kategori terkurasi, kata kunci, spesifikasi, bobot & ongkir
+            ├── LocationPicker.jsx           # Peta interaktif Leaflet/OSM, GPS Geolocation, & preset kota
+            ├── PipelineLoading.jsx          # Loading bertahap 5 langkah + timer untuk proses AI 15–50s
+            ├── SummaryBanner.jsx            # Ringkasan AI keseluruhan & metadata enrichment
+            ├── VendorCard.jsx               # Kartu Top-3: jarak, ulasan AI, produk (null-safe), ongkir, WA/Maps
+            ├── CompareBar.jsx               # Floating bar perbandingan Top-3
+            ├── CompareModal.jsx             # Modal perbandingan side-by-side + highlight nilai terbaik
+            └── SearchHistory.jsx            # Riwayat rekomendasi tersimpan dari Neon (muat ulang instan)
 ```
-
-### Titik Integrasi Tim
-- **Tim Data Science:** Ganti logika di fungsi `rank_vendors()` pada [`backend/services/ranking_service.py`](backend/services/ranking_service.py) (ditandai `# TODO [DATA SCIENCE]`).
-- **Tim GenAI:** Ganti logika di fungsi `generate_vendor_explanation()` pada [`backend/services/genai_service.py`](backend/services/genai_service.py) (ditandai `# TODO [GENAI]`).
-- Baca detail kontrak JSON, kolom dataset, dan aturan grounding di **[`docs/TEAM_INTEGRATION_GUIDE.md`](docs/TEAM_INTEGRATION_GUIDE.md)**.
 
 ---
 
-## Konfigurasi Database PostgreSQL (Neon) vs SQLite Lokal
+## Cara Setup & Seed MongoDB Atlas (Sekali Saja)
 
-1. **Menggunakan PostgreSQL (Neon):**
-   - Salin `backend/.env.example` menjadi `backend/.env` (file `backend/.env` sudah masuk `.gitignore` agar kredensial aman tidak ter-commit).
-   - Tempel connection string Neon dari dashboard Neon ke variabel `DATABASE_URL`:
-     ```env
-     DATABASE_URL=postgresql://user:password@ep-xxxxx.aws.neon.tech/neondb?sslmode=require
-     ```
-   - Backend otomatis menormalisasi prefix `postgres://` atau `postgresql://` menjadi `postgresql+psycopg://` untuk driver `psycopg` v3, mengaktifkan `pool_pre_ping=True` & `pool_recycle=300`, lalu membuat tabel & melakukan seed 15 vendor awal secara otomatis saat startup pertama.
-2. **Tanpa Setup Neon (Fallback SQLite Lokal):**
-   - Jika `backend/.env` belum dibuat atau `DATABASE_URL` dikosongkan, backend otomatis menggunakan file lokal `backend/vendor_ai.db` (juga diabaikan oleh `.gitignore`) sehingga tim DS & GenAI bisa langsung jalan tanpa konfigurasi database eksternal.
+1. Buat cluster gratis **M0 Free** di [MongoDB Atlas](https://cloud.mongodb.com), buat Database User, dan izinkan **Network Access `0.0.0.0/0`**.
+2. Salin `backend/.env.example` menjadi `backend/.env` dan isi variabel berikut:
+   - `DATABASE_URL` (Neon PostgreSQL)
+   - `MONGODB_URI` & `MONGODB_DB_NAME=procurement_recommender`
+   - `OPENROUTER_API_KEY` (atau `LLM_BASE_URL` + `LLM_API_KEY` OpenAI-compatible)
+   - `GOOGLE_PLACES_API_KEY`
+   - `SHIPPING_API_KEY` (`api.co.id`)
+3. Jalankan inisialisasi indeks & seeding 120 vendor dari folder `backend/`:
+   ```bash
+   cd backend
+   pip install -r requirements.txt
+   python scripts/init_mongodb_indexes.py
+   python scripts/seed_mongodb_vectors.py
+   ```
+4. Untuk produksi di **Railway**, tambahkan variabel yang sama di tab **Railway → Variables** (`DATABASE_URL`, `ALLOWED_ORIGINS`, `MONGODB_URI`, `MONGODB_DB_NAME`, `OPENROUTER_API_KEY`, `LLM_MODEL`, `GOOGLE_PLACES_API_KEY`, `SHIPPING_API_KEY`).
 
 ---
 
 ## Cara Menjalankan Secara Lokal
 
-### Prasyarat
-- **Python 3.10+** (beserta `pip`)
-- **Node.js 18+** (beserta `npm`)
-
-### 1. Menjalankan Backend (FastAPI)
-Buka **Terminal 1** di folder root repository (`VendorAI-Recommender`):
-
+### 1. Backend (FastAPI)
 ```bash
-pip install -r backend/requirements.txt
 uvicorn backend.main:app --reload --port 8000
 ```
+- Swagger UI: http://localhost:8000/docs
+- Health Check: http://localhost:8000/api/health
 
-Setelah berjalan:
-- **Swagger UI (Dokumentasi API Interaktif):** http://localhost:8000/docs
-- **Health Check & Info DB:** http://localhost:8000/api/health
-- **Katalog Vendor:** http://localhost:8000/api/vendors
-
-### 2. Menjalankan Frontend (React + Vite)
-Buka **Terminal 2** di folder root repository:
-
+### 2. Frontend (React + Vite)
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-
-Buka aplikasi di browser:
-- **Frontend Dashboard:** http://localhost:5173
-
-*(Secara default frontend menghubungi `http://localhost:8000`. Jika port backend berbeda, salin `frontend/.env.example` menjadi `frontend/.env` lalu ubah `VITE_API_BASE_URL`.)*
+- Dashboard: http://localhost:5173
 
 ---
 
 ## Verifikasi & Pengujian
 
-### Automated Test Backend (Terisolasi dari Neon)
-Jalankan dari folder root repository — suite pengujian otomatis memakai database SQLite sementara sehingga tidak mengotori database Neon:
 ```bash
+# Automated test backend (terisolasi pada SQLite sementara & mode simulasi)
 python backend/tests/test_api.py
-```
 
-### Lint & Production Build Frontend
-Jalankan dari folder `frontend/`:
-```bash
+# Lint & production build frontend
 cd frontend
 npm run lint
 npm run build

@@ -1,222 +1,350 @@
 import {
-  Award,
+  AlertCircle,
   Check,
-  Clock,
-  History,
-  Loader2,
+  CheckCircle2,
+  ExternalLink,
+  Globe,
   MapPin,
+  MessageCircle,
+  MessageSquareQuote,
   Package,
+  Phone,
   Scale,
   Sparkles,
   Star,
   Tag,
-  UserCheck,
+  Truck,
 } from 'lucide-react'
-import { formatRupiah, getScoreTheme } from '../utils/formatters'
+import {
+  buildWhatsAppLink,
+  formatRupiah,
+  getRankingScoreTheme,
+} from '../utils/formatters'
 
-const BREAKDOWN_ITEMS = [
-  { key: 'harga_score', label: 'Harga', color: 'bg-emerald-500' },
-  { key: 'kualitas_score', label: 'Kualitas', color: 'bg-teal-500' },
-  { key: 'lead_time_score', label: 'Lead Time', color: 'bg-sky-500' },
-  { key: 'riwayat_score', label: 'Riwayat', color: 'bg-indigo-500' },
-]
+const PRODUCT_MATCH_BADGE = {
+  matched: {
+    label: 'Produk Cocok',
+    className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+  },
+  partially_matched: {
+    label: 'Cocok Sebagian',
+    className: 'border-amber-200 bg-amber-50 text-amber-800',
+  },
+  not_matched: {
+    label: 'Tidak Cocok',
+    className: 'border-rose-200 bg-rose-50 text-rose-700',
+  },
+  not_found: {
+    label: 'Belum Ditemukan Online',
+    className: 'border-slate-200 bg-slate-100 text-slate-600',
+  },
+}
+
+const SHIPPING_STATUS_BADGE = {
+  available: {
+    label: 'Tersedia',
+    className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  },
+  not_requested: {
+    label: 'Tidak Diminta',
+    className: 'border-slate-200 bg-slate-100 text-slate-600',
+  },
+  skipped: {
+    label: 'Dilewati',
+    className: 'border-slate-200 bg-slate-100 text-slate-600',
+  },
+  unavailable: {
+    label: 'Tidak Tersedia',
+    className: 'border-amber-200 bg-amber-50 text-amber-800',
+  },
+  failed: {
+    label: 'Gagal Cek Ongkir',
+    className: 'border-rose-200 bg-rose-50 text-rose-700',
+  },
+}
 
 export default function VendorCard({
-  rankedItem,
-  rank,
+  vendor,
+  keyword,
   isSelectedForCompare,
   compareLimitReached,
-  isPromoting = false,
   onToggleCompare,
-  onOpenExplanation,
-  onPromoteVendor,
 }) {
-  const { vendor, match_score, score_breakdown } = rankedItem
-  const scoreTheme = getScoreTheme(match_score)
-  const isNewVendor = vendor.status === 'baru'
+  const scoreTheme = getRankingScoreTheme(vendor.ranking_score)
   const compareDisabled = !isSelectedForCompare && compareLimitReached
+
+  const location = vendor.location || {}
+  const contact = vendor.contact || {}
+  const business = vendor.business || {}
+  const product = vendor.product || {}
+  const shipping = vendor.shipping || { status: 'unavailable', cheapest_options: [] }
+
+  const productBadge =
+    PRODUCT_MATCH_BADGE[product.match_status] || PRODUCT_MATCH_BADGE.not_found
+  const shippingBadge =
+    SHIPPING_STATUS_BADGE[shipping.status] || SHIPPING_STATUS_BADGE.unavailable
+
+  const waLink = buildWhatsAppLink(contact.phone, vendor.name, keyword)
+  const mapsSearchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    `${vendor.name || ''} ${location.address || ''}`.trim()
+  )}`
+
+  const hasAnyProductDetail = Boolean(
+    product.product_name ||
+      product.price !== null && product.price !== undefined ||
+      product.weight !== null && product.weight !== undefined ||
+      product.stock
+  )
 
   return (
     <article
-      className={`group relative flex flex-col justify-between rounded-2xl border bg-white p-5 transition-all duration-200 ${
+      className={`rounded-2xl border bg-white p-5 transition-all duration-200 sm:p-6 ${
         isSelectedForCompare
           ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-md'
-          : isNewVendor
-            ? 'border-indigo-200/80 shadow-sm hover:border-indigo-300 hover:shadow-md'
-            : 'border-slate-200 shadow-sm hover:border-emerald-300 hover:shadow-md'
+          : vendor.rank === 1
+            ? 'border-emerald-200 shadow-sm hover:border-emerald-300 hover:shadow-md'
+            : 'border-slate-200 shadow-sm hover:border-slate-300 hover:shadow-md'
       }`}
     >
-      <div>
-        {/* Top Row: Rank, Name, Badges & Match Score */}
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-          <div className="min-w-0 flex-1">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-slate-900 px-2 text-xs font-bold text-white">
-                #{rank}
-              </span>
+      {/* Header Row: Rank, Name, Distance & Score */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div className="min-w-0 flex-1">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex h-6 items-center justify-center rounded-md px-2.5 text-xs font-extrabold ${
+                vendor.rank === 1
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-slate-900 text-white'
+              }`}
+            >
+              Peringkat #{vendor.rank}
+            </span>
 
-              {isNewVendor ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                  <Sparkles className="h-3 w-3" />
-                  Kandidat Baru
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                  <Award className="h-3 w-3" />
-                  Vendor Existing
-                </span>
-              )}
-
-              <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+            {vendor.category && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold capitalize text-slate-700">
                 <Tag className="h-3 w-3 text-slate-400" />
-                {vendor.kategori_produk}
+                {vendor.category}
               </span>
+            )}
 
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
-                <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                {vendor.lokasi}
+            {location.distance_km !== null && location.distance_km !== undefined && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-800">
+                <MapPin className="h-3 w-3 text-sky-600" />
+                {Number(location.distance_km).toFixed(2).replace('.', ',')} km
               </span>
-            </div>
+            )}
 
-            <h3 className="text-lg font-bold tracking-tight text-slate-900">
-              {vendor.nama}
-            </h3>
-            <p className="mt-1 text-sm leading-relaxed text-slate-600">
-              {vendor.deskripsi_singkat}
-            </p>
-          </div>
-
-          {/* Match Score Box */}
-          <div className="w-full shrink-0 rounded-xl border border-slate-100 bg-slate-50/90 p-3.5 sm:w-44">
-            <div className="flex items-baseline justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Match Score
-              </span>
-              <span
-                className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${scoreTheme.badge}`}
-              >
-                {scoreTheme.label}
-              </span>
-            </div>
-            <div className="mt-1 flex items-baseline gap-1">
-              <span className={`text-2xl font-extrabold tabular-nums ${scoreTheme.text}`}>
-                {match_score.toFixed(1)}
-              </span>
-              <span className="text-xs font-medium text-slate-400">/ 100</span>
-            </div>
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${scoreTheme.bar}`}
-                style={{ width: `${Math.min(100, Math.max(0, match_score))}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Key Procurement Metrics */}
-        <div className="mt-4 grid grid-cols-2 gap-2.5 rounded-xl border border-slate-100 bg-slate-50/60 p-3 sm:grid-cols-5">
-          <div>
-            <span className="block text-[11px] font-medium text-slate-500">
-              Harga Rata-rata
-            </span>
-            <span className="mt-0.5 block text-sm font-bold text-slate-900 tabular-nums">
-              {formatRupiah(vendor.harga_rata2)}
-              <span className="text-xs font-normal text-slate-500">/pcs</span>
-            </span>
-          </div>
-
-          <div>
-            <span className="block text-[11px] font-medium text-slate-500">
-              Rating Kualitas
-            </span>
-            <span className="mt-0.5 inline-flex items-center gap-1 text-sm font-bold text-slate-900 tabular-nums">
-              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-              {vendor.rating.toFixed(1)}
-              <span className="text-xs font-normal text-slate-400">/5.0</span>
-            </span>
-          </div>
-
-          <div>
-            <span className="block text-[11px] font-medium text-slate-500">
-              Lead Time
-            </span>
-            <span className="mt-0.5 inline-flex items-center gap-1 text-sm font-bold text-slate-900 tabular-nums">
-              <Clock className="h-3.5 w-3.5 text-slate-400" />
-              {vendor.lead_time_hari} hari
-            </span>
-          </div>
-
-          <div>
-            <span className="block text-[11px] font-medium text-slate-500">
-              Min. Order (MOQ)
-            </span>
-            <span className="mt-0.5 inline-flex items-center gap-1 text-sm font-bold text-slate-900 tabular-nums">
-              <Package className="h-3.5 w-3.5 text-slate-400" />
-              {vendor.min_order} pcs
-            </span>
-          </div>
-
-          <div className="col-span-2 sm:col-span-1">
-            <span className="block text-[11px] font-medium text-slate-500">
-              Riwayat Transaksi
-            </span>
-            <span className="mt-0.5 inline-flex items-center gap-1 text-sm font-bold text-slate-900 tabular-nums">
-              <History className="h-3.5 w-3.5 text-slate-400" />
-              {vendor.jumlah_transaksi > 0
-                ? `${vendor.jumlah_transaksi} transaksi`
-                : '0 (Belum ada)'}
-            </span>
-          </div>
-        </div>
-
-        {/* Score Breakdown Mini Bars */}
-        <div className="mt-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Rincian Skor Penilaian
-          </p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {BREAKDOWN_ITEMS.map((item) => {
-              const value = score_breakdown[item.key] ?? 0
-              return (
-                <div key={item.key} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-600">{item.label}</span>
-                    <span className="font-bold text-slate-800 tabular-nums">
-                      {value.toFixed(0)}
+            {business.rating !== null && business.rating !== undefined && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+                <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                {Number(business.rating).toFixed(1)}
+                {business.review_count !== null &&
+                  business.review_count !== undefined && (
+                    <span className="font-normal text-amber-700">
+                      ({business.review_count} ulasan)
                     </span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className={`h-full rounded-full ${item.color}`}
-                      style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
-                    />
-                  </div>
-                </div>
-              )
-            })}
+                  )}
+              </span>
+            )}
           </div>
+
+          <h3 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+            {vendor.name || 'Vendor Tanpa Nama'}
+          </h3>
+
+          {location.address && (
+            <p className="mt-1 flex items-start gap-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+              <span>{location.address}</span>
+            </p>
+          )}
         </div>
 
-        {/* Keunggulan Tags */}
-        {vendor.keunggulan?.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-1.5">
-            {vendor.keunggulan.map((point, index) => (
-              <span
-                key={index}
-                className="inline-flex items-center rounded-lg bg-slate-100/80 px-2.5 py-1 text-xs text-slate-600"
-              >
-                &bull; {point}
-              </span>
-            ))}
+        {/* Ranking Score Card */}
+        <div className="w-full shrink-0 rounded-xl border border-slate-100 bg-slate-50/90 p-3.5 sm:w-48">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              Skor CBF
+            </span>
+            <span
+              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${scoreTheme.badge}`}
+            >
+              {scoreTheme.label}
+            </span>
           </div>
-        )}
+          <div className="mt-1 flex items-baseline gap-1.5">
+            <span
+              className={`text-2xl font-extrabold tabular-nums ${scoreTheme.text}`}
+            >
+              {scoreTheme.percent.toFixed(1)}%
+            </span>
+            <span className="font-mono text-[11px] text-slate-400">
+              ({Number(vendor.ranking_score).toFixed(3)})
+            </span>
+          </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${scoreTheme.bar}`}
+              style={{
+                width: `${Math.min(100, Math.max(0, scoreTheme.percent))}%`,
+              }}
+            />
+          </div>
+        </div>
       </div>
 
-      {/* Footer Actions */}
+      {/* Alasan Rekomendasi AI */}
+      {vendor.reason && (
+        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/50 px-3.5 py-3 text-xs leading-relaxed text-slate-800 sm:text-sm">
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+          <div>
+            <span className="font-bold text-emerald-900">Alasan Rekomendasi: </span>
+            {vendor.reason}
+          </div>
+        </div>
+      )}
+
+      {/* Grid 2 Kolom: Ulasan Bisnis + Info Produk & Ongkir */}
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* Kolom Kiri: Ringkasan Ulasan & Info Produk */}
+        <div className="space-y-3">
+          {/* Ringkasan Ulasan Google Maps */}
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
+              <MessageSquareQuote className="h-3.5 w-3.5 text-teal-600" />
+              Ringkasan Ulasan Pelanggan (AI)
+            </div>
+            {business.review_summary ? (
+              <p className="text-xs leading-relaxed text-slate-700 sm:text-sm">
+                {business.review_summary}
+              </p>
+            ) : (
+              <p className="text-xs italic text-slate-400">
+                Ringkasan ulasan belum tersedia untuk vendor ini.
+              </p>
+            )}
+          </div>
+
+          {/* Info Produk */}
+          <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
+                <Package className="h-3.5 w-3.5 text-emerald-600" />
+                Informasi Produk
+              </span>
+              <span
+                className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${productBadge.className}`}
+              >
+                {productBadge.label}
+              </span>
+            </div>
+
+            {hasAnyProductDetail ? (
+              <dl className="grid grid-cols-2 gap-2 text-xs">
+                {product.product_name && (
+                  <div className="col-span-2">
+                    <dt className="text-slate-400">Nama Produk</dt>
+                    <dd className="font-semibold text-slate-800">
+                      {product.product_name}
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt className="text-slate-400">Estimasi Harga</dt>
+                  <dd className="font-bold text-slate-900">
+                    {formatRupiah(product.price) || (
+                      <span className="font-normal italic text-amber-700">
+                        Perlu konfirmasi
+                      </span>
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-400">Berat / Stok</dt>
+                  <dd className="font-medium text-slate-700">
+                    {product.weight ? `${product.weight} g` : 'Berat: konfirmasi'}
+                    {' · '}
+                    {product.stock || 'Stok: konfirmasi'}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <div className="flex items-start gap-2 rounded-lg bg-amber-50/70 px-3 py-2 text-xs text-amber-900">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <span>
+                  Harga, berat, dan stok belum ditemukan di situs vendor. Silakan
+                  konfirmasi langsung melalui WhatsApp atau telepon di bawah.
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Kolom Kanan: Estimasi Ongkir Termurah */}
+        <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-3.5">
+          <div>
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
+                <Truck className="h-3.5 w-3.5 text-emerald-600" />
+                Opsi Pengiriman Termurah
+              </span>
+              <span
+                className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${shippingBadge.className}`}
+              >
+                {shippingBadge.label}
+              </span>
+            </div>
+
+            {shipping.cheapest_options && shipping.cheapest_options.length > 0 ? (
+              <ul className="space-y-2">
+                {shipping.cheapest_options.map((opt, idx) => (
+                  <li
+                    key={`${opt.courier}-${opt.service}-${idx}`}
+                    className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-xs ${
+                      idx === 0
+                        ? 'border-emerald-200 bg-emerald-50/60'
+                        : 'border-slate-100 bg-slate-50/70'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-bold text-slate-900">
+                          {opt.courier || 'Kurir'}
+                        </span>
+                        {idx === 0 && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-600 px-1.5 py-0.2 text-[10px] font-bold text-white">
+                            <CheckCircle2 className="h-2.5 w-2.5" />
+                            Termurah
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate text-[11px] text-slate-500">
+                        {opt.service || 'Reguler'}
+                        {opt.etd ? ` · Estimasi ${opt.etd} hari` : ' · ETD konfirmasi'}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-sm font-extrabold text-slate-900 tabular-nums">
+                      {formatRupiah(opt.total_price)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="rounded-lg bg-slate-50 px-3 py-4 text-center text-xs text-slate-500">
+                {shipping.status === 'not_requested'
+                  ? 'Perhitungan ongkir dimatikan pada form pencarian.'
+                  : 'Estimasi ongkir belum tersedia untuk rute/wilayah ini.'}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Footer Actions: Bandingkan + Kontak Cepat (WhatsApp, Telepon, Website, Google Maps) */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-4">
         <button
           type="button"
-          onClick={() => onToggleCompare(rankedItem)}
+          onClick={() => onToggleCompare(vendor)}
           disabled={compareDisabled}
           aria-pressed={isSelectedForCompare}
           className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
@@ -237,43 +365,54 @@ export default function VendorCard({
             {isSelectedForCompare && <Check className="h-3 w-3 stroke-[3]" />}
           </span>
           <Scale className="h-3.5 w-3.5" />
-          {isSelectedForCompare
-            ? 'Dipilih untuk Bandingkan'
-            : compareDisabled
-              ? 'Maks. 3 Vendor'
-              : 'Bandingkan'}
+          {isSelectedForCompare ? 'Dipilih untuk Bandingkan' : 'Bandingkan'}
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isNewVendor && onPromoteVendor && (
-            <button
-              type="button"
-              disabled={isPromoting}
-              onClick={() => onPromoteVendor(vendor)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-600 bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:opacity-60 sm:text-sm"
+          {waLink && (
+            <a
+              href={waLink}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
             >
-              {isPromoting ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Menyimpan...
-                </>
-              ) : (
-                <>
-                  <UserCheck className="h-3.5 w-3.5" />
-                  Simpan ke Vendor Existing
-                </>
-              )}
-            </button>
+              <MessageCircle className="h-3.5 w-3.5" />
+              WhatsApp
+            </a>
           )}
 
-          <button
-            type="button"
-            onClick={() => onOpenExplanation(rankedItem)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 sm:text-sm"
+          {contact.phone && (
+            <a
+              href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+            >
+              <Phone className="h-3.5 w-3.5 text-slate-500" />
+              {contact.phone}
+            </a>
+          )}
+
+          {contact.website && (
+            <a
+              href={contact.website}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:text-emerald-800"
+            >
+              <Globe className="h-3.5 w-3.5 text-slate-500" />
+              Website
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
+
+          <a
+            href={mapsSearchUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
           >
-            <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
-            Kenapa Direkomendasikan?
-          </button>
+            <MapPin className="h-3.5 w-3.5 text-emerald-400" />
+            Maps
+          </a>
         </div>
       </div>
     </article>
