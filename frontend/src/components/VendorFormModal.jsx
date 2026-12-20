@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AlertCircle, Building2, Loader2, MapPin, Save, X } from 'lucide-react'
 import { CITY_PRESETS } from '../utils/formatters'
 
@@ -56,8 +57,13 @@ export default function VendorFormModal({
     const handleKeyDown = (event) => {
       if (event.key === 'Escape' && !isSubmitting) onClose()
     }
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', handleKeyDown)
+    }
   }, [isOpen, isSubmitting, onClose])
 
   if (!isOpen) return null
@@ -124,34 +130,34 @@ export default function VendorFormModal({
     }
   }
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-[#121D19]/60 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="vendor-crud-modal-title"
       onClick={() => !isSubmitting && onClose()}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        className="flex max-h-[88vh] w-full max-w-2xl animate-pop flex-col overflow-hidden rounded-2xl border border-[#244339] bg-[#FAF7F2] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-4 sm:px-6">
+        <div className="flex items-center justify-between border-b border-[#244339] bg-[#162C25] px-5 py-4 text-[#FAF7F0] sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#245948] text-[#F5E4BE] ring-1 ring-[#D4A853]/35">
               <Building2 className="h-4 w-4" />
             </div>
             <div>
               <h2
                 id="vendor-crud-modal-title"
-                className="text-base font-bold text-slate-900 sm:text-lg"
+                className="text-base font-bold text-[#FAF7F0] sm:text-lg"
               >
                 {isEdit ? 'Edit Data Vendor MongoDB' : 'Tambah Vendor Baru ke MongoDB'}
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#A4C0B6]">
                 Data akan tersimpan langsung ke koleksi{' '}
-                <code className="font-mono">vendors</code> dan terindeks untuk pencarian AI.
+                <code className="font-mono text-[#E8D5A8]">vendors</code> dan terindeks untuk pencarian AI.
               </p>
             </div>
           </div>
@@ -161,7 +167,7 @@ export default function VendorFormModal({
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Tutup modal vendor"
-            className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900 disabled:opacity-50"
+            className="rounded-lg bg-white/10 p-2 text-[#E5EFEA] transition hover:bg-white/20 disabled:opacity-50"
           >
             <X className="h-5 w-5" />
           </button>
@@ -169,21 +175,14 @@ export default function VendorFormModal({
 
         {/* Body */}
         <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
-          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
-            {error && (
-              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                <span>{error}</span>
-              </div>
-            )}
-
+          <div className="thin-scroll flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label
                   htmlFor="db_nama_toko"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-[#2E3632]"
                 >
-                  Nama Toko / Vendor <span className="text-rose-500">*</span>
+                  Nama Toko / Vendor <span className="text-[#A63D40]">*</span>
                 </label>
                 <input
                   id="db_nama_toko"
@@ -192,22 +191,22 @@ export default function VendorFormModal({
                   value={form.nama_toko}
                   onChange={(e) => updateField('nama_toko', e.target.value)}
                   placeholder="Contoh: CV Sentra Handuk Nusantara"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  className="w-full rounded-xl border border-[#CFC8B9] bg-[#FDFBF7] px-3.5 py-2 text-sm text-[#1D2421] focus:border-[#1E5645] focus:outline-none focus:ring-2 focus:ring-[#1E5645]/15"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="db_keyword"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-[#2E3632]"
                 >
-                  Kategori Produk <span className="text-rose-500">*</span>
+                  Kategori Produk <span className="text-[#A63D40]">*</span>
                 </label>
                 <select
                   id="db_keyword"
                   value={form.keyword}
                   onChange={(e) => updateField('keyword', e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-[#CFC8B9] bg-[#FDFBF7] px-3.5 py-2 text-sm text-[#1D2421] focus:border-[#1E5645] focus:outline-none"
                 >
                   <option value="handuk">Handuk</option>
                   <option value="sarung">Sarung</option>
@@ -218,7 +217,7 @@ export default function VendorFormModal({
               <div>
                 <label
                   htmlFor="db_tipe_toko"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-[#2E3632]"
                 >
                   Tipe Toko / Spesialisasi
                 </label>
@@ -228,14 +227,14 @@ export default function VendorFormModal({
                   value={form.tipe_toko}
                   onChange={(e) => updateField('tipe_toko', e.target.value)}
                   placeholder="Contoh: Grosir Handuk & Souvenir"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-[#CFC8B9] bg-[#FDFBF7] px-3.5 py-2 text-sm text-[#1D2421] focus:border-[#1E5645] focus:outline-none"
                 />
               </div>
 
               <div className="sm:col-span-2">
                 <label
                   htmlFor="db_address"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-[#2E3632]"
                 >
                   Alamat Lengkap
                 </label>
@@ -245,14 +244,14 @@ export default function VendorFormModal({
                   value={form.address}
                   onChange={(e) => updateField('address', e.target.value)}
                   placeholder="Jl. Slompretan No.11, Kota Surabaya, Jawa Timur"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-[#CFC8B9] bg-[#FDFBF7] px-3.5 py-2 text-sm text-[#1D2421] focus:border-[#1E5645] focus:outline-none"
                 />
               </div>
 
-              <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <div className="sm:col-span-2 rounded-xl border border-[#D8D1C4] bg-[#EFEAE0] p-3">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700">
-                    <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2E3632]">
+                    <MapPin className="h-3.5 w-3.5 text-[#1E5645]" />
                     Lokasi &amp; Koordinat (Preset Kota Cepat)
                   </span>
                   <div className="flex flex-wrap gap-1">
@@ -265,7 +264,7 @@ export default function VendorFormModal({
                           updateField('latitude', String(city.lat))
                           updateField('longitude', String(city.lon))
                         }}
-                        className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:border-emerald-300 hover:text-emerald-800"
+                        className="rounded-md border border-[#CFC8B9] bg-[#FAF7F2] px-2 py-0.5 text-[11px] font-medium text-[#4C5550] hover:border-[#1E5645] hover:text-[#1E5645]"
                       >
                         {city.label}
                       </button>
@@ -275,7 +274,7 @@ export default function VendorFormModal({
 
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                   <div>
-                    <label htmlFor="db_city" className="block text-[11px] text-slate-500">
+                    <label htmlFor="db_city" className="block text-[11px] text-[#606863]">
                       Kota
                     </label>
                     <input
@@ -283,11 +282,11 @@ export default function VendorFormModal({
                       type="text"
                       value={form.city}
                       onChange={(e) => updateField('city', e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                      className="mt-1 w-full rounded-lg border border-[#CFC8B9] bg-[#FDFBF7] px-2.5 py-1.5 text-xs text-[#1D2421]"
                     />
                   </div>
                   <div>
-                    <label htmlFor="db_lat" className="block text-[11px] text-slate-500">
+                    <label htmlFor="db_lat" className="block text-[11px] text-[#606863]">
                       Latitude *
                     </label>
                     <input
@@ -297,11 +296,11 @@ export default function VendorFormModal({
                       required
                       value={form.latitude}
                       onChange={(e) => updateField('latitude', e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900"
+                      className="mt-1 w-full rounded-lg border border-[#CFC8B9] bg-[#FDFBF7] px-2.5 py-1.5 font-mono text-xs text-[#1D2421]"
                     />
                   </div>
                   <div>
-                    <label htmlFor="db_lon" className="block text-[11px] text-slate-500">
+                    <label htmlFor="db_lon" className="block text-[11px] text-[#606863]">
                       Longitude *
                     </label>
                     <input
@@ -311,7 +310,7 @@ export default function VendorFormModal({
                       required
                       value={form.longitude}
                       onChange={(e) => updateField('longitude', e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900"
+                      className="mt-1 w-full rounded-lg border border-[#CFC8B9] bg-[#FDFBF7] px-2.5 py-1.5 font-mono text-xs text-[#1D2421]"
                     />
                   </div>
                 </div>
@@ -320,7 +319,7 @@ export default function VendorFormModal({
               <div>
                 <label
                   htmlFor="db_phone"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-[#2E3632]"
                 >
                   Nomor Telepon / WA
                 </label>
@@ -330,14 +329,14 @@ export default function VendorFormModal({
                   value={form.telephone}
                   onChange={(e) => updateField('telephone', e.target.value)}
                   placeholder="0812-xxxx-xxxx"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-[#CFC8B9] bg-[#FDFBF7] px-3.5 py-2 text-sm text-[#1D2421] focus:border-[#1E5645] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="db_website"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-[#2E3632]"
                 >
                   Website
                 </label>
@@ -347,14 +346,14 @@ export default function VendorFormModal({
                   value={form.website}
                   onChange={(e) => updateField('website', e.target.value)}
                   placeholder="https://..."
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-[#CFC8B9] bg-[#FDFBF7] px-3.5 py-2 text-sm text-[#1D2421] focus:border-[#1E5645] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="db_rating"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-[#2E3632]"
                 >
                   Rating Google Maps (0 &ndash; 5)
                 </label>
@@ -366,14 +365,14 @@ export default function VendorFormModal({
                   step="0.1"
                   value={form.review}
                   onChange={(e) => updateField('review', e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-[#CFC8B9] bg-[#FDFBF7] px-3.5 py-2 text-sm text-[#1D2421] focus:border-[#1E5645] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="db_review_count"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-[#2E3632]"
                 >
                   Jumlah Ulasan
                 </label>
@@ -383,14 +382,14 @@ export default function VendorFormModal({
                   min="0"
                   value={form.review_count}
                   onChange={(e) => updateField('review_count', e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-[#CFC8B9] bg-[#FDFBF7] px-3.5 py-2 text-sm text-[#1D2421] focus:border-[#1E5645] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="db_jam_buka"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-[#2E3632]"
                 >
                   Jam Buka
                 </label>
@@ -400,14 +399,14 @@ export default function VendorFormModal({
                   value={form.jam_buka}
                   onChange={(e) => updateField('jam_buka', e.target.value)}
                   placeholder="08:00 - 17:00"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-[#CFC8B9] bg-[#FDFBF7] px-3.5 py-2 text-sm text-[#1D2421] focus:border-[#1E5645] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="db_gmaps"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-[#2E3632]"
                 >
                   Link Google Maps
                 </label>
@@ -417,25 +416,36 @@ export default function VendorFormModal({
                   value={form.link_gmaps}
                   onChange={(e) => updateField('link_gmaps', e.target.value)}
                   placeholder="https://maps.google.com/..."
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-[#CFC8B9] bg-[#FDFBF7] px-3.5 py-2 text-sm text-[#1D2421] focus:border-[#1E5645] focus:outline-none"
                 />
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 bg-slate-50 px-5 py-3.5 sm:px-6">
+          {/* Error banner dipin di atas footer supaya selalu langsung terlihat tanpa scroll */}
+          {error && (
+            <div
+              role="alert"
+              className="mx-5 mb-3 flex animate-fade-in items-start gap-2 rounded-xl border border-[#D9A7A8] bg-[#F7E7E7] px-3.5 py-2.5 text-xs font-medium text-[#7D282A] sm:mx-6"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#A63D40]" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-2.5 border-t border-[#DFD8CA] bg-[#EFEAE0] px-5 py-3.5 sm:px-6">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+              className="rounded-xl border border-[#CFC8B9] bg-[#FAF7F2] px-4 py-2 text-sm font-semibold text-[#3B443F] transition hover:bg-[#FDFBF7] disabled:opacity-50"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5645] px-5 py-2 text-sm font-semibold text-[#FAF7F0] shadow-sm transition hover:bg-[#174437] disabled:opacity-60"
             >
               {isSubmitting ? (
                 <>
@@ -452,6 +462,7 @@ export default function VendorFormModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
