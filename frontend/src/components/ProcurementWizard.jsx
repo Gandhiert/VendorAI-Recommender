@@ -47,9 +47,57 @@ export default function ProcurementWizard({
 }) {
   const [step, setStep] = useState(0)
 
+  const parsedQuantity = Number.parseInt(String(formState.quantity ?? '').trim(), 10)
+  const quantityValid = Number.isInteger(parsedQuantity) && parsedQuantity >= 1
+  const quantityError =
+    String(formState.quantity ?? '').trim() !== '' && !quantityValid
+      ? 'Jumlah barang minimal 1 (tidak boleh 0 atau negatif).'
+      : String(formState.quantity ?? '').trim() === ''
+        ? 'Jumlah barang wajib diisi (minimal 1).'
+        : null
+
   const productValid =
-    formState.keyword.trim().length > 0 && formState.category.trim().length > 0
+    formState.keyword.trim().length > 0 &&
+    formState.category.trim().length > 0 &&
+    quantityValid
   const canSubmit = productValid && !isLoading
+
+  const blockInvalidIntKeys = (event) => {
+    if (['-', '+', 'e', 'E', '.', ','].includes(event.key)) {
+      event.preventDefault()
+    }
+  }
+
+  const handleQuantityChange = (rawValue) => {
+    // Hanya terima digit 0-9 (tolak minus/desimal/huruf dari ketikan maupun paste)
+    const digitsOnly = String(rawValue).replace(/\D/g, '')
+    if (digitsOnly === '') {
+      onChangeField('quantity', '')
+      return
+    }
+    const num = Number.parseInt(digitsOnly, 10)
+    onChangeField('quantity', num <= 0 ? '' : String(num))
+  }
+
+  const handleQuantityBlur = () => {
+    if (!quantityValid) {
+      onChangeField('quantity', '1')
+    }
+  }
+
+  const handleNonNegativeChange = (field, rawValue, { allowZero = true } = {}) => {
+    const digitsOnly = String(rawValue).replace(/\D/g, '')
+    if (digitsOnly === '') {
+      onChangeField(field, '')
+      return
+    }
+    const num = Number.parseInt(digitsOnly, 10)
+    if (!allowZero && num <= 0) {
+      onChangeField(field, '')
+      return
+    }
+    onChangeField(field, String(num))
+  }
 
   const goNext = () => setStep((s) => Math.min(STEPS.length - 1, s + 1))
   const goBack = () => setStep((s) => Math.max(0, s - 1))
@@ -270,25 +318,38 @@ export default function ProcurementWizard({
                 >
                   Jumlah
                 </label>
-                <div className="flex items-center rounded-xl border border-[#CFC8B9] bg-[#FDFBF7] focus-within:border-[#1E5645] focus-within:ring-4 focus-within:ring-[#1E5645]/15">
+                <div
+                  className={`flex items-center rounded-xl border bg-[#FDFBF7] transition focus-within:ring-4 ${
+                    quantityError
+                      ? 'border-[#A63D40] focus-within:border-[#A63D40] focus-within:ring-[#A63D40]/15'
+                      : 'border-[#CFC8B9] focus-within:border-[#1E5645] focus-within:ring-[#1E5645]/15'
+                  }`}
+                >
                   <button
                     type="button"
+                    disabled={!quantityValid || parsedQuantity <= 1}
                     onClick={() =>
                       onChangeField(
                         'quantity',
-                        String(Math.max(1, (Number(formState.quantity) || 1) - 10))
+                        String(Math.max(1, (parsedQuantity || 1) - 10))
                       )
                     }
-                    className="px-3 py-2.5 text-sm font-bold text-[#606863] hover:text-[#1E5645]"
+                    className="px-3 py-2.5 text-sm font-bold text-[#606863] transition hover:text-[#1E5645] disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     −
                   </button>
                   <input
                     id="quantity"
                     type="number"
+                    inputMode="numeric"
                     min="1"
+                    step="1"
+                    required
                     value={formState.quantity}
-                    onChange={(e) => onChangeField('quantity', e.target.value)}
+                    onKeyDown={blockInvalidIntKeys}
+                    onChange={(e) => handleQuantityChange(e.target.value)}
+                    onBlur={handleQuantityBlur}
+                    placeholder="1"
                     className="w-full min-w-0 bg-transparent py-2.5 text-center text-sm font-semibold text-[#1D2421] focus:outline-none"
                   />
                   <button
@@ -296,14 +357,19 @@ export default function ProcurementWizard({
                     onClick={() =>
                       onChangeField(
                         'quantity',
-                        String((Number(formState.quantity) || 0) + 10)
+                        String(Math.max(1, (quantityValid ? parsedQuantity : 0) + 10))
                       )
                     }
-                    className="px-3 py-2.5 text-sm font-bold text-[#606863] hover:text-[#1E5645]"
+                    className="px-3 py-2.5 text-sm font-bold text-[#606863] transition hover:text-[#1E5645]"
                   >
                     +
                   </button>
                 </div>
+                {quantityError && (
+                  <p className="mt-1 text-[11px] font-medium text-[#A63D40]">
+                    {quantityError}
+                  </p>
+                )}
               </div>
               <div className="col-span-2">
                 <label
@@ -530,10 +596,16 @@ export default function ProcurementWizard({
                     <input
                       id="weightPerUnitGram"
                       type="number"
+                      inputMode="numeric"
                       min="1"
                       step="1"
                       value={formState.weightPerUnitGram}
-                      onChange={(e) => onChangeField('weightPerUnitGram', e.target.value)}
+                      onKeyDown={blockInvalidIntKeys}
+                      onChange={(e) =>
+                        handleNonNegativeChange('weightPerUnitGram', e.target.value, {
+                          allowZero: false,
+                        })
+                      }
                       className="mt-1 w-full rounded-lg border border-[#CFC8B9] bg-[#FDFBF7] px-2.5 py-1.5 text-xs text-[#1D2421] focus:border-[#1E5645] focus:outline-none"
                     />
                   </div>
@@ -547,10 +619,16 @@ export default function ProcurementWizard({
                     <input
                       id="itemValueIdr"
                       type="number"
+                      inputMode="numeric"
                       min="0"
                       step="1"
                       value={formState.itemValueIdr}
-                      onChange={(e) => onChangeField('itemValueIdr', e.target.value)}
+                      onKeyDown={blockInvalidIntKeys}
+                      onChange={(e) =>
+                        handleNonNegativeChange('itemValueIdr', e.target.value, {
+                          allowZero: true,
+                        })
+                      }
                       className="mt-1 w-full rounded-lg border border-[#CFC8B9] bg-[#FDFBF7] px-2.5 py-1.5 text-xs text-[#1D2421] focus:border-[#1E5645] focus:outline-none"
                     />
                   </div>

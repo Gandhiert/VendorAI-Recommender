@@ -29,9 +29,12 @@ export default function ProcurementForm({
   onSubmit,
   isLoading,
 }) {
+  const parsedQty = Number.parseInt(String(formState.quantity ?? '').trim(), 10)
   const canSubmit =
     formState.keyword.trim().length > 0 &&
     formState.category.trim().length > 0 &&
+    Number.isInteger(parsedQty) &&
+    parsedQty >= 1 &&
     !isLoading
 
   const handleSubmit = (event) => {
