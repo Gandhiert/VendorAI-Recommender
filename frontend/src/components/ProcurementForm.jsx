@@ -361,7 +361,8 @@ export default function ProcurementForm({
                   <input
                     id="weightPerUnitGram"
                     type="number"
-                    min="10"
+                    min="1"
+                    step="1"
                     value={formState.weightPerUnitGram}
                     onChange={(e) =>
                       onChangeField('weightPerUnitGram', e.target.value)
@@ -381,7 +382,7 @@ export default function ProcurementForm({
                     id="itemValueIdr"
                     type="number"
                     min="0"
-                    step="10000"
+                    step="1"
                     value={formState.itemValueIdr}
                     onChange={(e) => onChangeField('itemValueIdr', e.target.value)}
                     placeholder="200000"

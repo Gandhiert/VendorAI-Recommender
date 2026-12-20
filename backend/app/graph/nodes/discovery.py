@@ -66,33 +66,33 @@ async def discover_external_vendors(
             candidate.setdefault("source", "google_places")
 
         # Hindari menampilkan vendor yang sudah tersimpan di MongoDB `vendors`
-        # agar hasil "Rekomendasi AI" benar-benar memunculkan kandidat baru.
-        place_ids = [
-            str(c.get("place_id")).strip()
-            for c in external
-            if c.get("place_id")
-        ]
+        # (cek place_id maupun nama_toko ternormalisasi). Bila semua kandidat
+        # sekitar titik ini sudah ada di DB, biarkan kosong agar menghasilkan
+        # status `no_recommendation` (tidak mengulang data existing).
         collection = getattr(deps.vendor_repository, "_collection", None)
-        if place_ids and collection is not None:
+        if external and collection is not None:
             try:
                 existing_docs = await collection.find(
-                    {"place_id": {"$in": place_ids}},
-                    {"_id": 0, "place_id": 1},
-                ).to_list(length=len(place_ids))
+                    {},
+                    {"_id": 0, "place_id": 1, "nama_toko": 1},
+                ).to_list(length=5000)
                 existing_pids = {
                     str(doc.get("place_id")).strip()
                     for doc in existing_docs
                     if doc.get("place_id")
                 }
-                if existing_pids:
-                    filtered = [
-                        c for c in external
-                        if str(c.get("place_id") or "").strip() not in existing_pids
-                    ]
-                    metadata["skipped_existing_count"] = len(external) - len(filtered)
-                    # Hanya terapkan filter bila masih menyisakan kandidat baru
-                    if filtered:
-                        external = filtered
+                existing_names = {
+                    " ".join(str(doc.get("nama_toko") or "").lower().split())
+                    for doc in existing_docs
+                    if doc.get("nama_toko")
+                }
+                filtered = [
+                    c for c in external
+                    if str(c.get("place_id") or "").strip() not in existing_pids
+                    and " ".join(str(c.get("nama_toko") or "").lower().split()) not in existing_names
+                ]
+                metadata["skipped_existing_count"] = len(external) - len(filtered)
+                external = filtered
             except Exception:  # noqa: BLE001 - deduplikasi bersifat best-effort
                 pass
 

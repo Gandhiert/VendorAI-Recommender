@@ -530,7 +530,8 @@ export default function ProcurementWizard({
                     <input
                       id="weightPerUnitGram"
                       type="number"
-                      min="10"
+                      min="1"
+                      step="1"
                       value={formState.weightPerUnitGram}
                       onChange={(e) => onChangeField('weightPerUnitGram', e.target.value)}
                       className="mt-1 w-full rounded-lg border border-[#CFC8B9] bg-[#FDFBF7] px-2.5 py-1.5 text-xs text-[#1D2421] focus:border-[#1E5645] focus:outline-none"
@@ -547,7 +548,7 @@ export default function ProcurementWizard({
                       id="itemValueIdr"
                       type="number"
                       min="0"
-                      step="10000"
+                      step="1"
                       value={formState.itemValueIdr}
                       onChange={(e) => onChangeField('itemValueIdr', e.target.value)}
                       className="mt-1 w-full rounded-lg border border-[#CFC8B9] bg-[#FDFBF7] px-2.5 py-1.5 text-xs text-[#1D2421] focus:border-[#1E5645] focus:outline-none"
