@@ -1,4 +1,4 @@
-import { Clock, Eye, History, MapPin, Trash2, Trophy } from 'lucide-react'
+import { Clock, Eye, History, MapPin, Sparkles, Trash2, Trophy } from 'lucide-react'
 
 function formatHistoryTime(isoString) {
   if (!isoString) return ''
@@ -61,12 +61,7 @@ export default function SearchHistory({
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {historyItems.map((item) => {
             const isDeleting = deletingId === item.id
-            const scorePercent =
-              item.top_ranking_score !== null && item.top_ranking_score !== undefined
-                ? Number(item.top_ranking_score) <= 1.0
-                  ? `${(Number(item.top_ranking_score) * 100).toFixed(1)}%`
-                  : `${Number(item.top_ranking_score).toFixed(1)}`
-                : null
+            const isDiscoveryHistory = String(item.mode || '').includes('ai_discovery')
 
             return (
               <div
@@ -87,6 +82,13 @@ export default function SearchHistory({
                       {item.category}
                     </span>
 
+                    {isDiscoveryHistory && (
+                      <span className="inline-flex items-center gap-0.5 rounded-md bg-indigo-50 px-1.5 py-0.5 font-semibold text-indigo-700 ring-1 ring-indigo-200/80">
+                        <Sparkles className="h-2.5 w-2.5" />
+                        Rekomendasi AI
+                      </span>
+                    )}
+
                     {item.address_text && (
                       <span className="inline-flex max-w-36 items-center gap-0.5 truncate">
                         <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
@@ -104,10 +106,8 @@ export default function SearchHistory({
                     {item.top_vendor_name ? (
                       <span className="inline-flex min-w-0 items-center gap-1 font-medium text-emerald-800">
                         <Trophy className="h-3 w-3 shrink-0 text-emerald-600" />
+                        <span className="shrink-0 font-bold">Rank 1:</span>
                         <span className="truncate">{item.top_vendor_name}</span>
-                        {scorePercent && (
-                          <span className="shrink-0 font-bold">({scorePercent})</span>
-                        )}
                       </span>
                     ) : (
                       <span className="text-slate-400">0 vendor cocok</span>

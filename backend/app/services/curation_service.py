@@ -118,6 +118,15 @@ def _supported_keywords(keyword: Optional[str], category: str) -> list[str]:
         candidate = part.strip().lower()
         if candidate in SUPPORTED_KEYWORDS and candidate not in result:
             result.append(candidate)
+    if not result and keyword and str(keyword).strip():
+        # Dukung frasa pencarian multi-kata (mis. "sarung grosir", "handuk bordir")
+        for token in re.findall(r"[a-z]+", str(keyword).lower()):
+            if token in SUPPORTED_KEYWORDS and token not in result:
+                result.append(token)
+    if not result and category:
+        cat = str(category).strip().lower()
+        if cat in SUPPORTED_KEYWORDS:
+            result.append(cat)
     return result
 
 

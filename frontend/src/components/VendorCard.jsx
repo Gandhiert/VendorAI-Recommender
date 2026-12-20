@@ -1,25 +1,26 @@
 import {
   AlertCircle,
+  Award,
   Check,
   CheckCircle2,
+  Database,
   ExternalLink,
   Globe,
+  Loader2,
   MapPin,
   MessageCircle,
   MessageSquareQuote,
   Package,
   Phone,
+  Plus,
   Scale,
   Sparkles,
   Star,
   Tag,
+  Trophy,
   Truck,
 } from 'lucide-react'
-import {
-  buildWhatsAppLink,
-  formatRupiah,
-  getRankingScoreTheme,
-} from '../utils/formatters'
+import { buildWhatsAppLink, formatRupiah } from '../utils/formatters'
 
 const PRODUCT_MATCH_BADGE = {
   matched: {
@@ -63,14 +64,50 @@ const SHIPPING_STATUS_BADGE = {
   },
 }
 
+function getRankPresentation(rank) {
+  if (rank === 1) {
+    return {
+      title: 'Rank 1',
+      subtitle: 'Rekomendasi Utama',
+      pill: 'bg-emerald-600 text-white',
+      box: 'border-emerald-200 bg-emerald-50/80 text-emerald-900',
+      iconColor: 'text-emerald-600',
+      Icon: Trophy,
+    }
+  }
+  if (rank === 2) {
+    return {
+      title: 'Rank 2',
+      subtitle: 'Alternatif Terbaik',
+      pill: 'bg-teal-700 text-white',
+      box: 'border-teal-200 bg-teal-50/70 text-teal-900',
+      iconColor: 'text-teal-600',
+      Icon: Award,
+    }
+  }
+  return {
+    title: `Rank ${rank}`,
+    subtitle: 'Opsi Tambahan',
+    pill: 'bg-slate-800 text-white',
+    box: 'border-slate-200 bg-slate-50 text-slate-800',
+    iconColor: 'text-slate-600',
+    Icon: Award,
+  }
+}
+
 export default function VendorCard({
   vendor,
   keyword,
+  isDiscovery = false,
+  isSavedToDb = false,
+  isSavingToDb = false,
+  onSaveToDatabase,
   isSelectedForCompare,
   compareLimitReached,
   onToggleCompare,
 }) {
-  const scoreTheme = getRankingScoreTheme(vendor.ranking_score)
+  const rankMeta = getRankPresentation(vendor.rank)
+  const RankIcon = rankMeta.Icon
   const compareDisabled = !isSelectedForCompare && compareLimitReached
 
   const location = vendor.location || {}
@@ -85,14 +122,16 @@ export default function VendorCard({
     SHIPPING_STATUS_BADGE[shipping.status] || SHIPPING_STATUS_BADGE.unavailable
 
   const waLink = buildWhatsAppLink(contact.phone, vendor.name, keyword)
-  const mapsSearchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    `${vendor.name || ''} ${location.address || ''}`.trim()
-  )}`
+  const mapsSearchUrl =
+    vendor.vendor_record?.link_gmaps ||
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+      `${vendor.name || ''} ${location.address || ''}`.trim()
+    )}`
 
   const hasAnyProductDetail = Boolean(
     product.product_name ||
-      product.price !== null && product.price !== undefined ||
-      product.weight !== null && product.weight !== undefined ||
+      (product.price !== null && product.price !== undefined) ||
+      (product.weight !== null && product.weight !== undefined) ||
       product.stock
   )
 
@@ -101,24 +140,34 @@ export default function VendorCard({
       className={`rounded-2xl border bg-white p-5 transition-all duration-200 sm:p-6 ${
         isSelectedForCompare
           ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-md'
-          : vendor.rank === 1
-            ? 'border-emerald-200 shadow-sm hover:border-emerald-300 hover:shadow-md'
-            : 'border-slate-200 shadow-sm hover:border-slate-300 hover:shadow-md'
+          : isDiscovery
+            ? 'border-indigo-200/90 shadow-sm hover:border-indigo-300 hover:shadow-md'
+            : vendor.rank === 1
+              ? 'border-emerald-200 shadow-sm hover:border-emerald-300 hover:shadow-md'
+              : 'border-slate-200 shadow-sm hover:border-slate-300 hover:shadow-md'
       }`}
     >
-      {/* Header Row: Rank, Name, Distance & Score */}
+      {/* Header Row: Rank, Name, Badges & Clean Rank Card (Tanpa Skor CBF Mentah) */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex h-6 items-center justify-center rounded-md px-2.5 text-xs font-extrabold ${
-                vendor.rank === 1
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-slate-900 text-white'
-              }`}
+              className={`inline-flex h-6 items-center justify-center rounded-md px-2.5 text-xs font-extrabold ${rankMeta.pill}`}
             >
-              Peringkat #{vendor.rank}
+              {rankMeta.title}
             </span>
+
+            {isDiscovery ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                <Sparkles className="h-3 w-3" />
+                Rekomendasi AI &middot; Kandidat Baru
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                <Database className="h-3 w-3" />
+                Vendor Existing
+              </span>
+            )}
 
             {vendor.category && (
               <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold capitalize text-slate-700">
@@ -160,35 +209,20 @@ export default function VendorCard({
           )}
         </div>
 
-        {/* Ranking Score Card */}
-        <div className="w-full shrink-0 rounded-xl border border-slate-100 bg-slate-50/90 p-3.5 sm:w-48">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Skor CBF
-            </span>
-            <span
-              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${scoreTheme.badge}`}
-            >
-              {scoreTheme.label}
-            </span>
+        {/* Clean Rank Badge Box (pengganti skor CBF mentah) */}
+        <div
+          className={`flex w-full shrink-0 items-center gap-3 rounded-xl border px-4 py-3 sm:w-48 ${rankMeta.box}`}
+        >
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-xs">
+            <RankIcon className={`h-5 w-5 ${rankMeta.iconColor}`} />
           </div>
-          <div className="mt-1 flex items-baseline gap-1.5">
-            <span
-              className={`text-2xl font-extrabold tabular-nums ${scoreTheme.text}`}
-            >
-              {scoreTheme.percent.toFixed(1)}%
+          <div className="min-w-0">
+            <span className="block text-base font-extrabold leading-tight">
+              {rankMeta.title}
             </span>
-            <span className="font-mono text-[11px] text-slate-400">
-              ({Number(vendor.ranking_score).toFixed(3)})
+            <span className="mt-0.5 block text-[11px] font-semibold opacity-80">
+              {rankMeta.subtitle}
             </span>
-          </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${scoreTheme.bar}`}
-              style={{
-                width: `${Math.min(100, Math.max(0, scoreTheme.percent))}%`,
-              }}
-            />
           </div>
         </div>
       </div>
@@ -206,7 +240,6 @@ export default function VendorCard({
 
       {/* Grid 2 Kolom: Ulasan Bisnis + Info Produk & Ongkir */}
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Kolom Kiri: Ringkasan Ulasan & Info Produk */}
         <div className="space-y-3">
           {/* Ringkasan Ulasan Google Maps */}
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
@@ -280,7 +313,7 @@ export default function VendorCard({
           </div>
         </div>
 
-        {/* Kolom Kanan: Estimasi Ongkir Termurah */}
+        {/* Estimasi Ongkir Termurah */}
         <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-3.5">
           <div>
             <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -340,33 +373,64 @@ export default function VendorCard({
         </div>
       </div>
 
-      {/* Footer Actions: Bandingkan + Kontak Cepat (WhatsApp, Telepon, Website, Google Maps) */}
+      {/* Footer Actions: Bandingkan, Tambah ke Database (khusus Rekomendasi AI), & Kontak Cepat */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-4">
-        <button
-          type="button"
-          onClick={() => onToggleCompare(vendor)}
-          disabled={compareDisabled}
-          aria-pressed={isSelectedForCompare}
-          className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
-            isSelectedForCompare
-              ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-              : compareDisabled
-                ? 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400'
-                : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/40 hover:text-emerald-800'
-          }`}
-        >
-          <span
-            className={`flex h-4 w-4 items-center justify-center rounded border ${
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onToggleCompare(vendor)}
+            disabled={compareDisabled}
+            aria-pressed={isSelectedForCompare}
+            className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
               isSelectedForCompare
-                ? 'border-emerald-600 bg-emerald-600 text-white'
-                : 'border-slate-300 bg-white'
+                ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                : compareDisabled
+                  ? 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/40 hover:text-emerald-800'
             }`}
           >
-            {isSelectedForCompare && <Check className="h-3 w-3 stroke-[3]" />}
-          </span>
-          <Scale className="h-3.5 w-3.5" />
-          {isSelectedForCompare ? 'Dipilih untuk Bandingkan' : 'Bandingkan'}
-        </button>
+            <span
+              className={`flex h-4 w-4 items-center justify-center rounded border ${
+                isSelectedForCompare
+                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                  : 'border-slate-300 bg-white'
+              }`}
+            >
+              {isSelectedForCompare && <Check className="h-3 w-3 stroke-[3]" />}
+            </span>
+            <Scale className="h-3.5 w-3.5" />
+            {isSelectedForCompare ? 'Dipilih' : 'Bandingkan'}
+          </button>
+
+          {/* Tombol Tambah ke Database MongoDB — muncul di setiap hasil Rekomendasi AI */}
+          {isDiscovery && onSaveToDatabase && (
+            isSavedToDb ? (
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 sm:text-sm">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                Tersimpan di Database
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={isSavingToDb}
+                onClick={() => onSaveToDatabase(vendor)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 transition hover:bg-indigo-700 disabled:opacity-60 sm:text-sm"
+              >
+                {isSavingToDb ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Menyimpan...
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-4 w-4" />
+                    Tambah ke Database
+                  </>
+                )}
+              </button>
+            )
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {waLink && (

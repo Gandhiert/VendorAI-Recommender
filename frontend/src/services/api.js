@@ -1,6 +1,6 @@
 /**
  * Layanan API untuk menghubungkan Frontend React ke Backend FastAPI terpadu
- * (Agentic Procurement Orchestrator + Riwayat Neon PostgreSQL).
+ * (Rekomendasi Existing, AI Discovery Google Places, CRUD MongoDB, & Riwayat Neon).
  */
 
 export const API_BASE_URL = (
@@ -8,9 +8,9 @@ export const API_BASE_URL = (
 ).replace(/\/+$/, '')
 
 /**
- * Helper request JSON dengan timeout terkontrol (default 15s, 120s untuk AI pipeline).
+ * Helper request JSON dengan timeout terkontrol (default 20s, 120s untuk AI pipeline).
  */
-async function requestJson(path, options = {}, timeoutMs = 15000) {
+async function requestJson(path, options = {}, timeoutMs = 20000) {
   const url = `${API_BASE_URL}${path}`
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
@@ -58,23 +58,20 @@ async function requestJson(path, options = {}, timeoutMs = 15000) {
     } catch {
       // Abaikan error parsing body
     }
-    throw new Error(detail)
+    const apiError = new Error(detail)
+    apiError.status = response.status
+    throw apiError
   }
 
   return response.json()
 }
 
-/**
- * Cek status backend, database aktif (PostgreSQL/SQLite), dan mode Orchestrator AI.
- */
 export function checkBackendHealth() {
   return requestJson('/api/health', { method: 'GET' }, 15000)
 }
 
 /**
- * Jalankan rekomendasi Agentic AI (POST /api/v1/recommendations).
- * Timeout 120 detik karena pipeline live (Vector Search + ML + Places + Web AI + Ongkir)
- * dapat memakan waktu 15–50 detik.
+ * Alur 1: Rekomendasi Vendor Existing dari database internal MongoDB Atlas.
  */
 export function fetchOrchestratorRecommendations(payload) {
   return requestJson(
@@ -88,8 +85,19 @@ export function fetchOrchestratorRecommendations(payload) {
 }
 
 /**
- * Ambil kembali hasil rekomendasi tersimpan berdasarkan request_id (instan dari Neon).
+ * Alur 2: Rekomendasi AI — cari kandidat vendor baru eksternal via Google Places.
  */
+export function fetchAiDiscovery(payload) {
+  return requestJson(
+    '/api/v1/ai-discovery',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    120000
+  )
+}
+
 export function fetchRecommendationById(requestId) {
   return requestJson(
     `/api/v1/recommendations/${encodeURIComponent(requestId)}`,
@@ -98,20 +106,58 @@ export function fetchRecommendationById(requestId) {
   )
 }
 
-/**
- * Ambil 10 riwayat pencarian rekomendasi terbaru dari Neon PostgreSQL.
- */
 export function fetchSearchHistory() {
   return requestJson('/api/history', { method: 'GET' }, 15000)
 }
 
-/**
- * Hapus satu item riwayat pencarian berdasarkan ID.
- */
 export function deleteSearchHistory(historyId) {
   return requestJson(
     `/api/history/${encodeURIComponent(historyId)}`,
     { method: 'DELETE' },
     15000
+  )
+}
+
+// ============================================================================
+// CRUD Koleksi `vendors` Langsung di MongoDB Atlas
+// ============================================================================
+
+export function fetchDbVendors({ category, search, origin, limit = 150, skip = 0 } = {}) {
+  const params = new URLSearchParams()
+  if (category && category !== 'semua') params.set('category', category)
+  if (search && search.trim()) params.set('search', search.trim())
+  if (origin && origin !== 'semua') params.set('origin', origin)
+  params.set('limit', String(limit))
+  params.set('skip', String(skip))
+  return requestJson(`/api/v1/db/vendors?${params.toString()}`, { method: 'GET' }, 20000)
+}
+
+export function createDbVendor(vendorPayload) {
+  return requestJson(
+    '/api/v1/db/vendors',
+    {
+      method: 'POST',
+      body: JSON.stringify(vendorPayload),
+    },
+    60000
+  )
+}
+
+export function updateDbVendor(vendorId, vendorPayload) {
+  return requestJson(
+    `/api/v1/db/vendors/${encodeURIComponent(vendorId)}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(vendorPayload),
+    },
+    60000
+  )
+}
+
+export function deleteDbVendor(vendorId) {
+  return requestJson(
+    `/api/v1/db/vendors/${encodeURIComponent(vendorId)}`,
+    { method: 'DELETE' },
+    20000
   )
 }

@@ -27,16 +27,29 @@ from sqlalchemy.orm import Session
 try:
     from backend.database import Base, SessionLocal, engine, get_db, get_db_info
     from backend.db_models import RecommendationHistoryORM, SearchHistoryORM, VendorORM
+    from backend.mongodb_vendor_service import (
+        create_db_vendor,
+        delete_db_vendor,
+        list_db_vendors,
+        update_db_vendor,
+    )
     from backend.orchestrator_bridge import (
         get_orchestrator_health_info,
+        run_ai_discovery,
         run_recommendation,
         startup_orchestrator,
     )
     from backend.schemas import (
+        AiDiscoveryResponse,
         DeleteResponse,
         GenerateExplanationRequest,
         GenerateExplanationResponse,
         HealthResponse,
+        MongoVendorCreateRequest,
+        MongoVendorDeleteResponse,
+        MongoVendorItem,
+        MongoVendorListResponse,
+        MongoVendorUpdateRequest,
         OrchestratorRequest,
         PublicRecommendationResponse,
         RecommendationHistoryItem,
@@ -53,16 +66,29 @@ try:
 except ImportError:
     from database import Base, SessionLocal, engine, get_db, get_db_info
     from db_models import RecommendationHistoryORM, SearchHistoryORM, VendorORM
+    from mongodb_vendor_service import (
+        create_db_vendor,
+        delete_db_vendor,
+        list_db_vendors,
+        update_db_vendor,
+    )
     from orchestrator_bridge import (
         get_orchestrator_health_info,
+        run_ai_discovery,
         run_recommendation,
         startup_orchestrator,
     )
     from schemas import (
+        AiDiscoveryResponse,
         DeleteResponse,
         GenerateExplanationRequest,
         GenerateExplanationResponse,
         HealthResponse,
+        MongoVendorCreateRequest,
+        MongoVendorDeleteResponse,
+        MongoVendorItem,
+        MongoVendorListResponse,
+        MongoVendorUpdateRequest,
         OrchestratorRequest,
         PublicRecommendationResponse,
         RecommendationHistoryItem,
@@ -271,6 +297,138 @@ async def create_orchestrator_recommendation(
             db.commit()
 
     return JSONResponse(status_code=http_code, content=body)
+
+
+@app.post(
+    "/api/v1/ai-discovery",
+    response_model=AiDiscoveryResponse,
+    tags=["Agentic Orchestrator"],
+)
+async def create_ai_discovery_recommendation(
+    payload: OrchestratorRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    """Jalankan AI Discovery (kandidat eksternal Google Places + vendor_record siap CRUD)."""
+    payload_dict = payload.model_dump(mode="json")
+    request_id_header = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+
+    http_code, body, active_mode = await run_ai_discovery(
+        payload_dict,
+        request_id_header=request_id_header,
+    )
+
+    if http_code == 200 and isinstance(body, dict) and body.get("request_id"):
+        vendors = body.get("vendors") or []
+        top_vendor = vendors[0] if vendors else None
+        req_id = str(body["request_id"])
+        existing_row = (
+            db.query(RecommendationHistoryORM)
+            .filter(RecommendationHistoryORM.request_id == req_id)
+            .first()
+        )
+        if existing_row is None:
+            entry = RecommendationHistoryORM(
+                request_id=req_id,
+                category=payload.product.category.strip().lower(),
+                keyword=payload.product.keyword.strip(),
+                quantity=payload.product.quantity,
+                unit=payload.product.unit,
+                address_text=payload.user_location.address_text,
+                latitude=payload.user_location.latitude,
+                longitude=payload.user_location.longitude,
+                max_distance_km=payload.max_distance_km,
+                status=str(body.get("status") or "partial_success"),
+                total_vendors=len(vendors),
+                top_vendor_name=top_vendor.get("name") if isinstance(top_vendor, dict) else None,
+                top_ranking_score=(
+                    float(top_vendor["ranking_score"])
+                    if isinstance(top_vendor, dict) and top_vendor.get("ranking_score") is not None
+                    else None
+                ),
+                mode=f"{active_mode}:ai_discovery",
+                request_payload=payload_dict,
+                response_payload=body,
+                created_at=datetime.now(timezone.utc),
+            )
+            db.add(entry)
+            db.commit()
+
+    return JSONResponse(status_code=http_code, content=body)
+
+
+# ============================================================================
+# CRUD Langsung Koleksi `vendors` di MongoDB Atlas (Tahap 6)
+# ============================================================================
+
+
+@app.get(
+    "/api/v1/db/vendors",
+    response_model=MongoVendorListResponse,
+    tags=["MongoDB Vendor CRUD"],
+)
+async def list_mongodb_vendors(
+    category: Optional[str] = Query(
+        default=None, description="Filter kategori: handuk, sarung, atau kardus"
+    ),
+    search: Optional[str] = Query(
+        default=None, description="Cari berdasarkan nama toko, alamat, kota, atau ID"
+    ),
+    origin: Optional[str] = Query(
+        default=None, description="Filter sumber: internal_db, google_places, atau manual"
+    ),
+    limit: int = Query(default=100, ge=1, le=200),
+    skip: int = Query(default=0, ge=0),
+) -> MongoVendorListResponse:
+    """Mengambil seluruh daftar vendor langsung dari koleksi MongoDB Atlas `vendors`."""
+    data = await list_db_vendors(
+        category=category,
+        search=search,
+        origin=origin,
+        limit=limit,
+        skip=skip,
+    )
+    return MongoVendorListResponse.model_validate(data)
+
+
+@app.post(
+    "/api/v1/db/vendors",
+    response_model=MongoVendorItem,
+    status_code=http_status.HTTP_201_CREATED,
+    tags=["MongoDB Vendor CRUD"],
+)
+async def create_mongodb_vendor(payload: MongoVendorCreateRequest) -> MongoVendorItem:
+    """Menambahkan vendor baru (input manual atau vendor_record dari Rekomendasi AI) ke MongoDB."""
+    created = await create_db_vendor(payload.model_dump(mode="json"))
+    return MongoVendorItem.model_validate(created)
+
+
+@app.put(
+    "/api/v1/db/vendors/{vendor_id}",
+    response_model=MongoVendorItem,
+    tags=["MongoDB Vendor CRUD"],
+)
+async def update_mongodb_vendor(
+    vendor_id: str,
+    payload: MongoVendorUpdateRequest,
+) -> MongoVendorItem:
+    """Memperbarui data vendor langsung di koleksi MongoDB Atlas `vendors`."""
+    updated = await update_db_vendor(
+        vendor_id,
+        payload.model_dump(mode="json", exclude_unset=True),
+    )
+    return MongoVendorItem.model_validate(updated)
+
+
+@app.delete(
+    "/api/v1/db/vendors/{vendor_id}",
+    response_model=MongoVendorDeleteResponse,
+    tags=["MongoDB Vendor CRUD"],
+)
+async def delete_mongodb_vendor(vendor_id: str) -> MongoVendorDeleteResponse:
+    """Menghapus vendor langsung dari koleksi MongoDB Atlas `vendors`."""
+    res = await delete_db_vendor(vendor_id)
+    return MongoVendorDeleteResponse.model_validate(res)
 
 
 @app.get(

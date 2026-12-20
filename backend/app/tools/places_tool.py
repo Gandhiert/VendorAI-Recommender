@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 from typing import Any, Optional
 from urllib.parse import quote
 
@@ -28,11 +29,14 @@ ESSENTIAL_FIELD_MASK = ",".join(
         "places.businessStatus",
         "places.types",
         "places.primaryTypeDisplayName",
+        # Ulasan dipakai untuk vendor_record (maks. 10 terbaru) & ringkasan AI.
+        "places.reviews",
     ]
 )
 DETAILS_FIELD_MASK = ",".join(
     field.removeprefix("places.") for field in ESSENTIAL_FIELD_MASK.split(",")
 )
+MAX_DISCOVERY_REVIEWS = 10
 TRANSIENT_STATUS_CODES = {429, 500, 502, 503, 504}
 
 
@@ -80,6 +84,57 @@ def _opening_hours(place: dict[str, Any]) -> list[str]:
     return []
 
 
+def _review_sort_key(entry: dict[str, Any]) -> tuple[int, float]:
+    """Kunci urut: timestamp ISO terbaru di depan, tanpa timestamp di belakang."""
+    raw_ts = entry.get("tanggal_review")
+    if not raw_ts:
+        return (1, 0.0)
+    try:
+        parsed = datetime.fromisoformat(str(raw_ts).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return (1, 0.0)
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return (0, -parsed.timestamp())
+
+
+def _normalize_reviews(
+    place: dict[str, Any], max_reviews: int = MAX_DISCOVERY_REVIEWS
+) -> list[dict[str, Any]]:
+    """Ubah ``reviews`` Google Places menjadi format 6 key ``review_user`` dataset.
+
+    Urutakan menurun berdasarkan ``tanggal_review`` (ISO terbaru lebih dulu,
+    item tanpa timestamp di belakang) lalu potong maksimal ``max_reviews``.
+    """
+    raw_reviews = place.get("reviews")
+    if not isinstance(raw_reviews, list):
+        return []
+    reviews: list[dict[str, Any]] = []
+    for item in raw_reviews:
+        if not isinstance(item, dict):
+            continue
+        author = (
+            item.get("authorAttribution")
+            if isinstance(item.get("authorAttribution"), dict)
+            else {}
+        )
+        text = _text(item.get("text")) or _text(item.get("originalText"))
+        reviews.append(
+            {
+                "nama": _text(author.get("displayName")),
+                "foto_profil": _text(author.get("photoUri")),
+                "rating": _number(item.get("rating")),
+                "isi_review": text,
+                "tanggal_review": _text(item.get("publishTime")),
+                "foto_ulasan": None,
+            }
+        )
+    reviews.sort(key=_review_sort_key)
+    if max_reviews <= 0:
+        return []
+    return reviews[:max_reviews]
+
+
 def place_to_business_details(place: dict[str, Any]) -> dict[str, Any]:
     """Konversi resource Place Details menjadi field bisnis terstruktur."""
     location = place.get("location") if isinstance(place.get("location"), dict) else {}
@@ -95,6 +150,7 @@ def place_to_business_details(place: dict[str, Any]) -> dict[str, Any]:
         "rating": _number(place.get("rating")),
         "review_count": _integer(place.get("userRatingCount")),
         "business_status": _text(place.get("businessStatus")),
+        "reviews": _normalize_reviews(place),
     }
 
 
@@ -126,7 +182,7 @@ def place_to_vendor_candidate(
         "jarak": None,
         "review": _number(place.get("rating")),
         "review_count": _integer(place.get("userRatingCount")),
-        "review_user": None,
+        "review_user": _normalize_reviews(place),
         "jam_buka": "\n".join(hours) if hours else None,
         "website": _text(place.get("websiteUri")),
         "telephone": _text(place.get("nationalPhoneNumber")),
@@ -396,32 +452,34 @@ class GooglePlacesClient:
             return []
         product = request.get("product") or {}
         location = request.get("user_location") or {}
-        keyword = str(product.get("keyword") or product.get("category") or "").strip()
-        if not keyword:
+        search_keyword = str(product.get("keyword") or product.get("category") or "").strip()
+        if not search_keyword:
             return []
+        canonical_category = str(product.get("category") or "").strip().lower() or search_keyword.lower()
         max_distance_km = float(request.get("max_distance_km", 25.0))
         address_text = str(location.get("address_text") or "").strip()
-        query_parts = [keyword]
+        query_parts = [search_keyword]
         if address_text:
             query_parts.append(address_text)
         query = " ".join(query_parts)
+        fetch_limit = max(12, min(20, int(needed) * 4))
         places = await self.search_text(
             query=query,
             latitude=float(location["latitude"]),
             longitude=float(location["longitude"]),
             radius_m=max(1000.0, max_distance_km * 1000.0),
-            max_results=max(5, min(20, int(needed) * 2)),
+            max_results=fetch_limit,
             request_id=request.get("_request_id"),
         )
         candidates: list[dict[str, Any]] = []
         seen: set[str] = set()
         for place in places:
             candidate = place_to_vendor_candidate(
-                place, keyword=keyword, max_distance_km=max_distance_km
+                place, keyword=canonical_category, max_distance_km=max_distance_km
             )
             if candidate and candidate["place_id"] not in seen:
                 seen.add(candidate["place_id"])
                 candidates.append(candidate)
-            if len(candidates) >= max(1, int(needed)):
+            if len(candidates) >= fetch_limit:
                 break
         return candidates

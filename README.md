@@ -14,7 +14,8 @@
 - [x] **Tahap 2**: Dashboard Frontend React + Vite + Tailwind CSS + Compare View
 - [x] **Tahap 3**: Dokumentasi & Panduan Integrasi Tim ([`docs/TEAM_INTEGRATION_GUIDE.md`](docs/TEAM_INTEGRATION_GUIDE.md))
 - [x] **Tahap 4**: Persistensi Database **Neon PostgreSQL** + fallback SQLite lokal
-- [x] **Tahap 5**: Integrasi penuh **Agentic Procurement Orchestrator** (MongoDB Atlas Vector Search, Model 1 Curation `.joblib`, Google Places Fallback, Model 2 Hybrid CBF `.joblib`, Parallel Enrichment Bisnis/Produk/Ongkir, Review Summarizer & Synthesis LLM) + Peta Lokasi Interaktif (Leaflet/OSM) & Geolocation
+- [x] **Tahap 5**: Integrasi penuh **Agentic Procurement Orchestrator** (MongoDB Atlas Vector Search, Model 1 Curation `.joblib`, Google Places, Model 2 Hybrid CBF `.joblib`, Parallel Enrichment Bisnis/Produk/Ongkir, Review Summarizer & Synthesis LLM) + Peta Lokasi Interaktif (Leaflet/OSM) & Geolocation
+- [x] **Tahap 6**: Pemecahan alur **Rekomendasi Existing** (`POST /api/v1/recommendations`) & **Rekomendasi AI** (`POST /api/v1/ai-discovery` via Google Places + tombol **"+ Tambah ke Database"**), halaman **Database Vendor** (CRUD langsung ke MongoDB Atlas + auto-embedding FastEmbed 384-dim), dan tampilan bersih **Rank 1 / Rank 2 / Rank 3** tanpa skor mentah CBF
 
 ---
 
@@ -22,16 +23,19 @@
 
 ```text
 React + Vite + Tailwind + Leaflet (Vercel)
-      │  POST /api/v1/recommendations
+      │  POST /api/v1/recommendations          (Vendor Existing — MongoDB Atlas)
+      │  POST /api/v1/ai-discovery             (Rekomendasi AI — Google Places + vendor_record)
+      │  GET/POST/PUT/DELETE /api/v1/db/vendors (CRUD langsung koleksi `vendors` MongoDB)
       │  GET  /api/v1/recommendations/{request_id}
       │  GET/DELETE /api/history, GET /api/health
       ▼
 Unified FastAPI Backend (Railway — Root Directory: /backend)
       ├── Neon PostgreSQL (riwayat rekomendasi `recommendation_history` + cache hasil instan)
-      └── Agentic AI Orchestrator (`backend/app/`, LangGraph)
-            ├── MongoDB Atlas Vector Search (`vendors` 120 data + 384-dim embeddings)
+      ├── MongoDB Atlas CRUD Service (`backend/mongodb_vendor_service.py` + GeoJSON + FastEmbed)
+      └── Agentic AI Orchestrator (`backend/app/`, LangGraph — 2 Graph Terpisah)
+            ├── Flow Existing: MongoDB Atlas Vector Search (`vendors` 120+ data + 384-dim embeddings)
+            ├── Flow AI Discovery: Google Places API (kandidat vendor baru di luar DB existing)
             ├── Model 1 Curation (`backend/models/curation/firaza_vendor_classifier.joblib`)
-            ├── Fallback Discovery via Google Places API
             ├── Model 2 Ranking Hybrid CBF (`backend/models/ranking-cbf/vendor_cbf_artifact.joblib`)
             ├── Enrichment Paralel (Google Places, AI Web Extractor, Ongkir `api.co.id`)
             └── Review Summarizer & Synthesis Agent (OpenRouter / OpenAI-compatible LLM)
@@ -50,10 +54,11 @@ VendorAI-Recommender/
 │   └── TEAM_INTEGRATION_GUIDE.md
 ├── backend/                                 # FastAPI + SQLAlchemy + LangGraph Orchestrator
 │   ├── main.py                              # Unified FastAPI app, CORS, & endpoints
-│   ├── orchestrator_bridge.py               # Bridge otomatis: Live AI / Remote / Simulasi
+│   ├── orchestrator_bridge.py               # Bridge otomatis: Live AI / Remote / Simulasi (Existing & AI Discovery)
+│   ├── mongodb_vendor_service.py            # CRUD langsung ke MongoDB Atlas (`vendors`) + auto-embedding FastEmbed
 │   ├── database.py                          # Koneksi Neon PostgreSQL + fallback SQLite
 │   ├── db_models.py                         # ORM Models (`recommendation_history`, `vendors`, dll.)
-│   ├── schemas.py                           # Kontrak Pydantic v2 (`OrchestratorRequest` & `PublicRecommendationResponse`)
+│   ├── schemas.py                           # Kontrak Pydantic v2 (Recommendations, AI Discovery, & MongoDB CRUD)
 │   ├── requirements.txt                     # Dependency terpadu (tanpa Gradio agar ringan)
 │   ├── .python-version                      # Pin Python 3.12 untuk Railway
 │   ├── .env.example                         # Template seluruh environment variable
@@ -71,12 +76,14 @@ VendorAI-Recommender/
         ├── services/api.js
         ├── utils/formatters.js
         └── components/
-            ├── Header.jsx                   # Indikator status API, Mode AI (Live/Simulasi), & Neon DB
+            ├── Header.jsx                   # Navigasi 2 Tab (Rekomendasi Vendor & Database Vendor) + badge status
             ├── ProcurementForm.jsx          # Kategori terkurasi, kata kunci, spesifikasi, bobot & ongkir
             ├── LocationPicker.jsx           # Peta interaktif Leaflet/OSM, GPS Geolocation, & preset kota
-            ├── PipelineLoading.jsx          # Loading bertahap 5 langkah + timer untuk proses AI 15–50s
+            ├── PipelineLoading.jsx          # Loading bertahap (Existing vs AI Discovery) + timer
             ├── SummaryBanner.jsx            # Ringkasan AI keseluruhan & metadata enrichment
-            ├── VendorCard.jsx               # Kartu Top-3: jarak, ulasan AI, produk (null-safe), ongkir, WA/Maps
+            ├── VendorCard.jsx               # Kartu Rank 1/2/3, ulasan AI, produk, ongkir, & tombol "+ Tambah ke Database"
+            ├── VendorDatabasePage.jsx       # Halaman UI CRUD Database Vendor MongoDB Atlas (filter, search, edit, hapus)
+            ├── VendorFormModal.jsx          # Modal Tambah / Edit data vendor MongoDB
             ├── CompareBar.jsx               # Floating bar perbandingan Top-3
             ├── CompareModal.jsx             # Modal perbandingan side-by-side + highlight nilai terbaik
             └── SearchHistory.jsx            # Riwayat rekomendasi tersimpan dari Neon (muat ulang instan)

@@ -1,10 +1,23 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_BACKEND_DIR = Path(__file__).resolve().parent.parent
+_PACKAGE_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _resolve_asset_path(value: str) -> str:
+    """Resolve relative asset paths against package root when CWD differs."""
+    if not value:
+        return value
+    candidate = Path(value)
+    if candidate.is_absolute() or candidate.exists():
+        return value
+    anchored = _PACKAGE_ROOT / candidate
+    if anchored.exists():
+        return str(anchored)
+    return value
 
 
 class Settings(BaseSettings):
@@ -47,9 +60,7 @@ class Settings(BaseSettings):
     # Geocoding & district mapping
     nominatim_user_agent: str = "procurement-recommender/1.0"
     nominatim_base_url: str = "https://nominatim.openstreetmap.org"
-    district_code_mapping_path: str = str(
-        _BACKEND_DIR / "data" / "district_code_mapping.json"
-    )
+    district_code_mapping_path: str = "data/district_code_mapping.json"
 
     # ML Model Artifacts
     curation_model_path: str = "models/curation/firaza_vendor_classifier.joblib"
@@ -66,13 +77,23 @@ class Settings(BaseSettings):
     enrichment_business_cache_ttl_hours: int = 168
     enrichment_product_cache_ttl_hours: int = 24
 
+    @field_validator(
+        "district_code_mapping_path",
+        "curation_model_path",
+        "ranking_model_path",
+        mode="after",
+    )
+    @classmethod
+    def _normalize_asset_paths(cls, value: str) -> str:
+        return _resolve_asset_path(value)
+
     @property
     def effective_llm_api_key(self) -> str:
         """Kunci LLM dari OPENROUTER_API_KEY atau alias generik LLM_API_KEY."""
         return (self.openrouter_api_key or self.llm_api_key or "").strip()
 
     model_config = SettingsConfigDict(
-        env_file=str(_BACKEND_DIR / ".env"),
+        env_file=str(_PACKAGE_ROOT / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )

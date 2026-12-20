@@ -201,6 +201,92 @@ class TestVendorAIBackendV2(unittest.TestCase):
         resp = requests.post(f"{self.base_url}/api/v1/recommendations", json=payload, timeout=5)
         self.assertEqual(resp.status_code, 422)
 
+    def test_v1_ai_discovery_and_mongodb_vendor_crud(self) -> None:
+        # 1. Jalankan AI Discovery (tombol "Rekomendasi AI")
+        disc_payload = {
+            "product": {
+                "category": "kardus",
+                "keyword": "kardus box hampers",
+                "specifications": {},
+                "quantity": 20,
+                "unit": "pcs",
+            },
+            "user_location": {
+                "latitude": -6.919932,
+                "longitude": 107.646475,
+                "address_text": "Bandung",
+            },
+            "max_distance_km": 25,
+            "top_k": 3,
+            "shipping": {"enabled": True, "weight_per_unit_gram": 400, "item_value_idr": 150000},
+            "language": "id",
+        }
+        disc_resp = requests.post(
+            f"{self.base_url}/api/v1/ai-discovery", json=disc_payload, timeout=10
+        )
+        self.assertEqual(disc_resp.status_code, 200)
+        disc_data = disc_resp.json()
+        self.assertEqual(disc_data["metadata"]["mode"], "ai_discovery")
+        self.assertGreater(len(disc_data["vendors"]), 0)
+
+        first_candidate = disc_data["vendors"][0]
+        self.assertIn("vendor_record", first_candidate)
+        vendor_record = first_candidate["vendor_record"]
+        self.assertEqual(vendor_record["keyword"], "kardus")
+
+        # 2. Simpan kandidat hasil AI Discovery langsung ke MongoDB CRUD (POST /api/v1/db/vendors)
+        create_resp = requests.post(
+            f"{self.base_url}/api/v1/db/vendors", json=vendor_record, timeout=10
+        )
+        self.assertEqual(create_resp.status_code, 201)
+        created = create_resp.json()
+        self.assertEqual(created["id"], vendor_record["id"])
+        self.assertEqual(created["source"], "internal_db")
+        self.assertEqual(created["origin_source"], "google_places")
+
+        # Simpan duplikat harus mengembalikan 409 Conflict
+        dup_resp = requests.post(
+            f"{self.base_url}/api/v1/db/vendors", json=vendor_record, timeout=10
+        )
+        self.assertEqual(dup_resp.status_code, 409)
+
+        # 3. Verifikasi muncul di GET /api/v1/db/vendors dengan filter kategori & search
+        list_resp = requests.get(
+            f"{self.base_url}/api/v1/db/vendors",
+            params={"category": "kardus", "search": created["nama_toko"]},
+            timeout=5,
+        )
+        self.assertEqual(list_resp.status_code, 200)
+        list_data = list_resp.json()
+        self.assertGreaterEqual(list_data["total"], 1)
+        self.assertEqual(list_data["vendors"][0]["id"], created["id"])
+
+        # 4. Edit vendor via PUT /api/v1/db/vendors/{vendor_id}
+        put_resp = requests.put(
+            f"{self.base_url}/api/v1/db/vendors/{created['id']}",
+            json={
+                "nama_toko": f"{created['nama_toko']} (Verified)",
+                "telephone": "0811-9999-8888",
+            },
+            timeout=10,
+        )
+        self.assertEqual(put_resp.status_code, 200)
+        self.assertIn("(Verified)", put_resp.json()["nama_toko"])
+        self.assertEqual(put_resp.json()["telephone"], "0811-9999-8888")
+
+        # 5. Hapus vendor via DELETE /api/v1/db/vendors/{vendor_id}
+        del_resp = requests.delete(
+            f"{self.base_url}/api/v1/db/vendors/{created['id']}", timeout=5
+        )
+        self.assertEqual(del_resp.status_code, 200)
+        self.assertTrue(del_resp.json()["deleted"])
+
+        # Hapus kedua kali harus 404
+        del_again = requests.delete(
+            f"{self.base_url}/api/v1/db/vendors/{created['id']}", timeout=5
+        )
+        self.assertEqual(del_again.status_code, 404)
+
     def test_legacy_vendors_and_cors(self) -> None:
         vendors_resp = requests.get(f"{self.base_url}/api/vendors", timeout=5)
         self.assertEqual(vendors_resp.status_code, 200)

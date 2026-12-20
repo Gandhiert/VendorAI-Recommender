@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
-import { CheckCircle2, Globe, MapPin, Phone, Scale, Star, X } from 'lucide-react'
-import { formatRupiah, getRankingScoreTheme } from '../utils/formatters'
+import { Globe, MapPin, Phone, Scale, Star, Trophy, X } from 'lucide-react'
+import { formatRupiah } from '../utils/formatters'
 
 function getCheapestShippingPrice(vendor) {
   const opts = vendor.shipping?.cheapest_options || []
@@ -20,7 +20,7 @@ export default function CompareModal({ isOpen, items, onClose, onRemoveItem }) {
 
   if (!isOpen || items.length < 2) return null
 
-  const bestScore = Math.max(...items.map((v) => Number(v.ranking_score ?? 0)))
+  const bestRank = Math.min(...items.map((v) => Number(v.rank ?? 99)))
 
   const distances = items
     .map((v) => v.location?.distance_km)
@@ -44,20 +44,21 @@ export default function CompareModal({ isOpen, items, onClose, onRemoveItem }) {
 
   const rows = [
     {
-      label: 'Skor Ranking CBF',
-      isHighlighted: (v) => Number(v.ranking_score ?? 0) === bestScore,
+      label: 'Peringkat Rekomendasi',
+      isHighlighted: (v) => Number(v.rank ?? 99) === bestRank,
       render: (v) => {
-        const theme = getRankingScoreTheme(v.ranking_score)
-        const isBest = Number(v.ranking_score ?? 0) === bestScore
+        const isBest = Number(v.rank ?? 99) === bestRank
         return (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-base font-extrabold tabular-nums">
-              {theme.percent.toFixed(1)}%
+            <span className="inline-flex items-center gap-1 text-base font-extrabold">
+              <Trophy
+                className={`h-4 w-4 ${isBest ? 'text-emerald-600' : 'text-slate-400'}`}
+              />
+              Rank {v.rank}
             </span>
             {isBest && (
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                <CheckCircle2 className="h-3 w-3" />
-                Skor Tertinggi
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                Rekomendasi Utama
               </span>
             )}
           </div>
@@ -151,7 +152,7 @@ export default function CompareModal({ isOpen, items, onClose, onRemoveItem }) {
               )}
             </div>
             <span className="block text-[11px] text-slate-500">
-              {opt.courier} · {opt.service}
+              {opt.courier} &middot; {opt.service}
             </span>
           </div>
         )
@@ -260,7 +261,7 @@ export default function CompareModal({ isOpen, items, onClose, onRemoveItem }) {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                          Peringkat #{vendor.rank} &middot; {vendor.category}
+                          Rank {vendor.rank} &middot; {vendor.category}
                         </span>
                         <span className="mt-0.5 block text-sm font-bold text-slate-900">
                           {vendor.name}

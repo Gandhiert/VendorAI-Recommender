@@ -657,6 +657,253 @@ def _run_remote(
     return resp.status_code, body, "remote"
 
 
+async def _run_embedded_live_discovery(
+    payload: dict[str, Any],
+) -> tuple[int, dict[str, Any], OrchestratorMode]:
+    """Menjalankan pipeline AI Discovery (Google Places eksternal) secara embedded."""
+    from app.database.mongodb import get_database  # type: ignore
+    from app.database.repositories import RecommendationLogRepository  # type: ignore
+    from app.graph.runner import run_ai_discovery_with_trace  # type: ignore
+    from app.services.recommendation_service import RecommendationService  # type: ignore
+    from app.services.response_formatter import format_ai_discovery_response  # type: ignore
+
+    payload_copy = dict(payload)
+    payload_copy["top_k"] = max(1, min(3, int(payload_copy.get("top_k") or 3)))
+    payload_copy["_route"] = "ai_discovery"
+
+    service = RecommendationService(
+        log_repository=RecommendationLogRepository(get_database()),
+        runner=run_ai_discovery_with_trace,
+    )
+    result = await service.submit(payload_copy)
+    formatted = format_ai_discovery_response(result)
+    formatted["orchestrator_mode"] = "live"
+    domain_status = str(formatted.get("status") or "processing_error")
+    http_code = _HTTP_STATUS_BY_DOMAIN.get(domain_status, 500)
+    return http_code, formatted, "live"
+
+
+def _run_simulation_discovery(
+    payload: dict[str, Any],
+) -> tuple[int, dict[str, Any], OrchestratorMode]:
+    """Simulasi AI Discovery (Google Places) lengkap dengan vendor_record siap CRUD."""
+    request_id = str(uuid.uuid4())
+    product = payload.get("product") or {}
+    user_loc = payload.get("user_location") or {}
+    shipping_pref = payload.get("shipping") or {"enabled": True}
+
+    category = str(product.get("category") or "handuk").strip().lower()
+    if category not in _SUPPORTED_CATEGORIES:
+        return (
+            200,
+            {
+                "request_id": request_id,
+                "status": "no_recommendation",
+                "message": (
+                    f"Kategori '{category}' belum didukung. Gunakan handuk, sarung, atau kardus."
+                ),
+                "summary": {
+                    "total_vendors": 0,
+                    "recommendation": "Tidak ada kandidat eksternal karena kategori di luar cakupan.",
+                },
+                "vendors": [],
+                "metadata": {
+                    "mode": "ai_discovery",
+                    "business_enrichment": "skipped",
+                    "product_enrichment": "skipped",
+                    "shipping_enrichment": "skipped",
+                },
+                "orchestrator_mode": "simulation",
+            },
+            "simulation",
+        )
+
+    user_lat = float(user_loc.get("latitude", -6.1865))
+    user_lon = float(user_loc.get("longitude", 106.8341))
+    city_label = str(user_loc.get("address_text") or "Lokasi Anda").split(",")[0].strip() or "Kota Anda"
+    shipping_enabled = bool(shipping_pref.get("enabled", True))
+
+    templates = [
+        (f"Sentra Grosir {category.title()} Nusantara {city_label}", 0.012, 0.009, 4.8, 86, "0812-8801-2345"),
+        (f"Toko {category.title()} Berkarya {city_label}", -0.018, 0.014, 4.6, 52, "0813-7745-9012"),
+    ]
+
+    vendors_out: list[dict[str, Any]] = []
+    for idx, (name, dlat, dlon, rating, rev_count, phone) in enumerate(templates, start=1):
+        lat = round(user_lat + dlat, 6)
+        lon = round(user_lon + dlon, 6)
+        dist = _haversine_km(user_lat, user_lon, lat, lon)
+        vid = f"VND-AI{category[:2].upper()}{idx}{uuid.uuid4().hex[:4].upper()}"
+        place_id = f"ChIJ_SIM_{category}_{idx}_{abs(int(lat * 100))}"
+        address = f"Jl. Niaga Utama No.{10 * idx}, {city_label}, Indonesia"
+
+        shipping_obj = (
+            {
+                "status": "available",
+                "cheapest_options": [
+                    {
+                        "courier": "JNT Cargo",
+                        "service": "Standard",
+                        "total_price": 18500.0 + idx * 1500.0,
+                        "etd": "1-3",
+                    },
+                    {
+                        "courier": "SiCepat",
+                        "service": "GOKIL",
+                        "total_price": 21000.0 + idx * 1500.0,
+                        "etd": "2-4",
+                    },
+                ],
+            }
+            if shipping_enabled
+            else {"status": "not_requested", "cheapest_options": []}
+        )
+
+        vendor_record = {
+            "id": vid,
+            "keyword": category,
+            "nama_toko": name,
+            "tipe_toko": f"Grosir {category.title()}",
+            "keakuratan": 1.0,
+            "jarak": dist,
+            "review": rating,
+            "review_count": rev_count,
+            "review_user": [],
+            "jam_buka": "08:30 - 17:30",
+            "website": None,
+            "telephone": phone,
+            "link_gmaps": f"https://www.google.com/maps/search/?api=1&query={lat},{lon}",
+            "place_id": place_id,
+            "source": "google_places",
+            "location": {
+                "latitude": lat,
+                "longitude": lon,
+                "geo": {"type": "Point", "coordinates": [lon, lat]},
+                "address": address,
+                "city": city_label,
+                "district_name": None,
+                "district_code": None,
+            },
+        }
+
+        vendors_out.append(
+            {
+                "vendor_id": vid,
+                "rank": idx,
+                "name": name,
+                "category": category,
+                "ranking_score": round(0.86 - (idx - 1) * 0.08, 6),
+                "location": {"address": address, "distance_km": dist},
+                "contact": {"phone": phone, "website": None},
+                "business": {
+                    "rating": rating,
+                    "review_count": rev_count,
+                    "review_summary": (
+                        f"Pelanggan menilai {name} responsif melayani pembelian partai {category} "
+                        "dengan kualitas barang rapi dan lokasi mudah dijangkau."
+                    ),
+                },
+                "product": {
+                    "match_status": "not_found",
+                    "product_name": None,
+                    "price": None,
+                    "weight": None,
+                    "stock": None,
+                },
+                "shipping": shipping_obj,
+                "reason": (
+                    f"{name} ditemukan oleh AI di sekitar {city_label} (peringkat {idx} dari {len(templates)}) "
+                    f"dengan rating Google Maps {_format_comma_num(rating, 1)} dari {rev_count} ulasan "
+                    f"dan jarak {_format_comma_num(dist, 2)} km. Klik 'Tambah ke Database' untuk menyimpannya."
+                ),
+                "vendor_record": vendor_record,
+            }
+        )
+
+    return (
+        200,
+        {
+            "request_id": request_id,
+            "status": "partial_success",
+            "message": "Kandidat vendor eksternal berhasil ditemukan melalui AI Discovery.",
+            "summary": {
+                "total_vendors": len(vendors_out),
+                "recommendation": (
+                    f"{vendors_out[0]['name']} menjadi kandidat eksternal terbaik di sekitar {city_label}. "
+                    "Anda dapat menyimpan kandidat yang sesuai langsung ke Database Vendor MongoDB."
+                ),
+            },
+            "vendors": vendors_out,
+            "metadata": {
+                "mode": "ai_discovery",
+                "business_enrichment": "success",
+                "product_enrichment": "not_found",
+                "shipping_enrichment": "success" if shipping_enabled else "skipped",
+            },
+            "orchestrator_mode": "simulation",
+        },
+        "simulation",
+    )
+
+
+async def run_ai_discovery(
+    payload: dict[str, Any],
+    request_id_header: Optional[str] = None,
+) -> tuple[int, dict[str, Any], OrchestratorMode]:
+    """Menjalankan AI Discovery (kandidat eksternal Google Places + vendor_record)."""
+    mode = detect_orchestrator_mode()
+    if mode == "remote":
+        base_url = _get_remote_url()
+        token = os.getenv("ORCHESTRATOR_SERVICE_TOKEN", "").strip()
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        if request_id_header:
+            headers["X-Request-ID"] = request_id_header
+        try:
+            resp = requests.post(
+                f"{base_url}/api/v1/ai-discovery",
+                json=payload,
+                headers=headers,
+                timeout=120,
+            )
+            body = resp.json()
+            if isinstance(body, dict):
+                body["orchestrator_mode"] = "remote"
+            return resp.status_code, body, "remote"
+        except Exception:  # noqa: BLE001
+            return 502, {"detail": "Gagal menghubungi layanan AI Discovery eksternal."}, "remote"
+
+    if mode == "live":
+        try:
+            return await _run_embedded_live_discovery(payload)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Pipeline live AI discovery gagal: %s", type(exc).__name__)
+            return (
+                500,
+                {
+                    "request_id": str(uuid.uuid4()),
+                    "status": "processing_error",
+                    "message": (
+                        "Terjadi kendala saat menjalankan AI Discovery (Google Places). "
+                        "Pastikan GOOGLE_PLACES_API_KEY & koneksi internet aktif."
+                    ),
+                    "summary": {"total_vendors": 0, "recommendation": None},
+                    "vendors": [],
+                    "metadata": {
+                        "mode": "ai_discovery",
+                        "business_enrichment": "failed",
+                        "product_enrichment": "failed",
+                        "shipping_enrichment": "failed",
+                    },
+                    "orchestrator_mode": "live",
+                },
+                "live",
+            )
+
+    return _run_simulation_discovery(payload)
+
+
 async def run_recommendation(
     payload: dict[str, Any],
     request_id_header: Optional[str] = None,

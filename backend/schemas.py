@@ -154,6 +154,116 @@ class PublicRecommendationResponse(BaseModel):
     orchestrator_mode: Optional[OrchestratorMode] = None
 
 
+class MongoVendorLocationInput(BaseModel):
+    """Koordinat dan alamat lokasi untuk CRUD koleksi vendors MongoDB."""
+
+    latitude: float = Field(default=-7.2575, ge=-90.0, le=90.0)
+    longitude: float = Field(default=112.7521, ge=-180.0, le=180.0)
+    geo: Optional[dict[str, Any]] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    district_name: Optional[str] = None
+    district_code: Optional[str] = None
+
+
+class MongoVendorCreateRequest(BaseModel):
+    """Payload untuk menambah vendor ke MongoDB (manual atau langsung dari vendor_record AI Discovery)."""
+
+    id: Optional[str] = None
+    keyword: Literal["handuk", "sarung", "kardus"] = Field(..., description="Kategori produk terkurasi")
+    nama_toko: str = Field(..., min_length=2, max_length=200)
+    tipe_toko: Optional[str] = None
+    keakuratan: Optional[float] = Field(default=1.0, ge=0.0, le=1.0)
+    jarak: Optional[float] = Field(default=None, ge=0.0)
+    review: Optional[float] = Field(default=None, ge=0.0, le=5.0)
+    review_count: Optional[int] = Field(default=0, ge=0)
+    review_user: list[dict[str, Any]] = Field(default_factory=list)
+    jam_buka: Optional[str] = None
+    website: Optional[str] = None
+    telephone: Optional[str] = None
+    link_gmaps: Optional[str] = None
+    place_id: Optional[str] = None
+    source: Optional[str] = Field(default="manual")
+    origin_source: Optional[str] = None
+    location: MongoVendorLocationInput = Field(default_factory=MongoVendorLocationInput)
+
+
+class MongoVendorUpdateRequest(BaseModel):
+    """Payload untuk mengedit vendor yang sudah ada di koleksi MongoDB vendors."""
+
+    keyword: Optional[Literal["handuk", "sarung", "kardus"]] = None
+    nama_toko: Optional[str] = Field(default=None, min_length=2, max_length=200)
+    tipe_toko: Optional[str] = None
+    review: Optional[float] = Field(default=None, ge=0.0, le=5.0)
+    review_count: Optional[int] = Field(default=None, ge=0)
+    jam_buka: Optional[str] = None
+    website: Optional[str] = None
+    telephone: Optional[str] = None
+    link_gmaps: Optional[str] = None
+    location: Optional[MongoVendorLocationInput] = None
+
+
+class MongoVendorItem(BaseModel):
+    """Representasi ringkas satu dokumen vendor di MongoDB Atlas."""
+
+    id: str
+    keyword: str
+    nama_toko: str
+    tipe_toko: Optional[str] = None
+    keakuratan: Optional[float] = None
+    review: Optional[float] = None
+    review_count: Optional[int] = None
+    jam_buka: Optional[str] = None
+    website: Optional[str] = None
+    telephone: Optional[str] = None
+    link_gmaps: Optional[str] = None
+    place_id: Optional[str] = None
+    source: str = "internal_db"
+    origin_source: str = "internal_db"
+    location: dict[str, Any] = Field(default_factory=dict)
+    updated_at: Optional[str] = None
+
+
+class MongoVendorListResponse(BaseModel):
+    """Response daftar vendor langsung dari koleksi MongoDB vendors."""
+
+    vendors: list[MongoVendorItem]
+    total: int = Field(..., ge=0)
+    total_all: int = Field(..., ge=0)
+    by_category: dict[str, int] = Field(default_factory=dict)
+    storage: Literal["mongodb", "simulation"]
+
+
+class MongoVendorDeleteResponse(BaseModel):
+    """Response penghapusan vendor MongoDB."""
+
+    deleted: bool
+    vendor_id: str
+    message: str
+
+
+class AiDiscoveryVendor(PublicVendor):
+    """Vendor kandidat hasil AI Discovery lengkap dengan vendor_record siap insert MongoDB."""
+
+    vendor_record: dict[str, Any]
+
+
+class AiDiscoveryMetadata(PublicEnrichmentMetadata):
+    mode: str = "ai_discovery"
+
+
+class AiDiscoveryResponse(BaseModel):
+    """Response kanonik POST /api/v1/ai-discovery."""
+
+    request_id: str
+    status: ApiResponseStatus
+    message: str
+    summary: PublicSummary
+    vendors: list[AiDiscoveryVendor] = Field(default_factory=list, max_length=3)
+    metadata: AiDiscoveryMetadata
+    orchestrator_mode: Optional[OrchestratorMode] = None
+
+
 class RecommendationHistoryItem(BaseModel):
     """Satu entri riwayat rekomendasi Agentic Orchestrator yang tersimpan di Neon."""
 
