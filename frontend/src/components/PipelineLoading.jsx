@@ -36,17 +36,17 @@ export default function PipelineLoading({ variant = 'recommendation' }) {
   return (
     <section
       aria-label="Proses Pipeline AI sedang berjalan"
-      className={`rounded-2xl border bg-white p-6 shadow-sm ${
-        isDiscovery ? 'border-indigo-200' : 'border-emerald-200'
+      className={`rounded-2xl border bg-[#FAF7F2] p-6 shadow-sm ${
+        isDiscovery ? 'border-[#C5CFE0]' : 'border-[#BDD4C8]'
       }`}
     >
-      <div className="flex flex-col justify-between gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-3 border-b border-[#E3DDD0] pb-4 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
           <div
             className={`flex h-10 w-10 items-center justify-center rounded-xl ${
               isDiscovery
-                ? 'bg-indigo-50 text-indigo-600'
-                : 'bg-emerald-50 text-emerald-600'
+                ? 'bg-[#E9EEF5] text-[#2E3E5C]'
+                : 'bg-[#E5F0EA] text-[#1E5645]'
             }`}
           >
             {isDiscovery ? (
@@ -67,9 +67,9 @@ export default function PipelineLoading({ variant = 'recommendation' }) {
           </div>
         </div>
 
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-xs font-semibold text-slate-700">
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#D4CCBD] bg-[#EFEAE0] px-3 py-1 font-mono text-xs font-semibold text-[#3C4540]">
           <Clock
-            className={`h-3.5 w-3.5 ${isDiscovery ? 'text-indigo-600' : 'text-emerald-600'}`}
+            className={`h-3.5 w-3.5 ${isDiscovery ? 'text-[#2E3E5C]' : 'text-[#1E5645]'}`}
           />
           {mins}:{secs}
         </span>
@@ -85,27 +85,27 @@ export default function PipelineLoading({ variant = 'recommendation' }) {
               className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition sm:text-sm ${
                 isCurrent
                   ? isDiscovery
-                    ? 'border border-indigo-200 bg-indigo-50/70 text-indigo-950'
-                    : 'border border-emerald-200 bg-emerald-50/70 text-emerald-950'
+                    ? 'border border-[#C5CFE0] bg-[#E9EEF5] text-[#22304A]'
+                    : 'border border-[#BDD4C8] bg-[#E5F0EA] text-[#184436]'
                   : isDone
-                    ? 'text-slate-600'
-                    : 'text-slate-400'
+                    ? 'text-[#555E59]'
+                    : 'text-[#8F9690]'
               }`}
             >
               {isDone ? (
                 <CheckCircle2
                   className={`h-4 w-4 shrink-0 ${
-                    isDiscovery ? 'text-indigo-600' : 'text-emerald-600'
+                    isDiscovery ? 'text-[#2E3E5C]' : 'text-[#1E5645]'
                   }`}
                 />
               ) : isCurrent ? (
                 <Loader2
                   className={`h-4 w-4 shrink-0 animate-spin ${
-                    isDiscovery ? 'text-indigo-600' : 'text-emerald-600'
+                    isDiscovery ? 'text-[#2E3E5C]' : 'text-[#1E5645]'
                   }`}
                 />
               ) : (
-                <span className="h-2 w-2 shrink-0 rounded-full bg-slate-300" />
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[#C9C1B3]" />
               )}
               <span>{label}</span>
             </li>

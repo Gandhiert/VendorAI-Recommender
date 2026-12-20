@@ -26,15 +26,15 @@ import VendorFormModal from './VendorFormModal'
 const ORIGIN_BADGE = {
   internal_db: {
     label: 'Dataset Awal',
-    className: 'border-slate-200 bg-slate-100 text-slate-700',
+    className: 'border-[#D7D0C3] bg-[#EDE8DE] text-[#525A55]',
   },
   google_places: {
     label: 'Rekomendasi AI',
-    className: 'border-indigo-200 bg-indigo-50 text-indigo-700',
+    className: 'border-[#C5CFE0] bg-[#E9EEF5] text-[#2E3E5C]',
   },
   manual: {
     label: 'Input Manual',
-    className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    className: 'border-[#BDD4C8] bg-[#E5F0EA] text-[#1B4B3B]',
   },
 }
 
@@ -138,19 +138,19 @@ export default function VendorDatabasePage({ onCountChange, onNotify }) {
   return (
     <section aria-label="Database Vendor MongoDB" className="space-y-5">
       {/* Header & Ringkasan Statistik */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <div className="rounded-2xl border border-[#D8D1C4] bg-[#FAF7F2] p-5 shadow-sm sm:p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
+              <h2 className="text-lg font-bold text-[#1D2421] sm:text-xl">
                 Database Vendor MongoDB
               </h2>
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#BDD4C8] bg-[#E5F0EA] px-2.5 py-0.5 text-xs font-semibold text-[#1B4B3B]">
                 <Database className="h-3.5 w-3.5" />
                 {storage === 'mongodb' ? 'MongoDB Atlas Live' : 'Mode Simulasi'}
               </span>
             </div>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-[#5E6762]">
               Kelola koleksi vendor existing secara langsung. Vendor baru yang ditambahkan
               otomatis terindeks untuk pencarian Vector Search &amp; ranking AI.
             </p>
@@ -161,7 +161,7 @@ export default function VendorDatabasePage({ onCountChange, onNotify }) {
               type="button"
               onClick={triggerReload}
               disabled={isLoading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#CFC8B9] bg-[#F5F1E9] px-3.5 py-2 text-xs font-semibold text-[#3B443F] transition hover:bg-[#ECE6DA] disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
               Refresh
@@ -169,7 +169,7 @@ export default function VendorDatabasePage({ onCountChange, onNotify }) {
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 sm:text-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5645] px-4 py-2 text-xs font-semibold text-[#FAF7F0] shadow-sm transition hover:bg-[#174437] sm:text-sm"
             >
               <Plus className="h-4 w-4" />
               Tambah Vendor
@@ -179,22 +179,22 @@ export default function VendorDatabasePage({ onCountChange, onNotify }) {
 
         {/* Stat Cards */}
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-            <span className="text-xs font-medium text-slate-500">Total Vendor</span>
-            <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
+          <div className="rounded-xl border border-[#244339] bg-[#162C25] p-3.5 text-[#FAF7F0]">
+            <span className="text-xs font-medium text-[#A4C0B6]">Total Vendor</span>
+            <p className="mt-1 text-2xl font-extrabold text-[#FAF7F0] tabular-nums">
               {totalAll}
             </p>
           </div>
           {[
-            { key: 'handuk', label: 'Kategori Handuk', color: 'text-emerald-700' },
-            { key: 'sarung', label: 'Kategori Sarung', color: 'text-teal-700' },
-            { key: 'kardus', label: 'Kategori Kardus', color: 'text-sky-700' },
+            { key: 'handuk', label: 'Kategori Handuk', color: 'text-[#1E5645]' },
+            { key: 'sarung', label: 'Kategori Sarung', color: 'text-[#2A5A6B]' },
+            { key: 'kardus', label: 'Kategori Kardus', color: 'text-[#8C6120]' },
           ].map((stat) => (
             <div
               key={stat.key}
-              className="rounded-xl border border-slate-200/80 bg-white p-3.5"
+              className="rounded-xl border border-[#DFD8CA] bg-[#F1ECE2] p-3.5"
             >
-              <span className="text-xs font-medium text-slate-500">{stat.label}</span>
+              <span className="text-xs font-medium text-[#606863]">{stat.label}</span>
               <p className={`mt-1 text-2xl font-extrabold tabular-nums ${stat.color}`}>
                 {byCategory[stat.key] ?? 0}
               </p>
@@ -203,15 +203,15 @@ export default function VendorDatabasePage({ onCountChange, onNotify }) {
         </div>
 
         {/* Search & Filter Controls */}
-        <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mt-5 flex flex-col gap-3 border-t border-[#E3DDD0] pt-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative flex-1 lg:max-w-md">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7A827C]" />
             <input
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Cari nama toko, kota, alamat, atau ID..."
-              className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              className="w-full rounded-xl border border-[#CFC8B9] bg-[#FDFBF7] py-2 pl-9 pr-3.5 text-sm text-[#1D2421] placeholder:text-[#8E9590] focus:border-[#1E5645] focus:outline-none focus:ring-2 focus:ring-[#1E5645]/15"
             />
           </div>
 
@@ -230,8 +230,8 @@ export default function VendorDatabasePage({ onCountChange, onNotify }) {
                   onClick={() => setCategoryFilter(cat.id)}
                   className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
                     categoryFilter === cat.id
-                      ? 'bg-emerald-600 text-white'
-                      : 'border border-slate-200 bg-white text-slate-600 hover:border-emerald-300'
+                      ? 'bg-[#1E5645] text-[#FAF7F0]'
+                      : 'border border-[#CFC8B9] bg-[#F5F1E9] text-[#4C5550] hover:border-[#1E5645]'
                   }`}
                 >
                   {cat.label}
@@ -244,7 +244,7 @@ export default function VendorDatabasePage({ onCountChange, onNotify }) {
               aria-label="Filter Sumber Vendor"
               value={originFilter}
               onChange={(e) => setOriginFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 focus:border-emerald-500 focus:outline-none"
+              className="rounded-xl border border-[#CFC8B9] bg-[#FDFBF7] px-3 py-1.5 text-xs font-semibold text-[#3B443F] focus:border-[#1E5645] focus:outline-none"
             >
               <option value="semua">Semua Sumber</option>
               <option value="internal_db">Dataset Awal</option>
@@ -267,11 +267,11 @@ export default function VendorDatabasePage({ onCountChange, onNotify }) {
       )}
 
       {/* Table / List */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-5 py-3 text-xs font-semibold text-slate-500">
+      <div className="overflow-hidden rounded-2xl border border-[#D8D1C4] bg-[#FAF7F2] shadow-sm">
+        <div className="flex items-center justify-between border-b border-[#E3DDD0] bg-[#EFEAE0] px-5 py-3 text-xs font-semibold text-[#5E6762]">
           <span>
-            Menampilkan <strong className="text-slate-900">{vendors.length}</strong> dari{' '}
-            <strong className="text-slate-900">{total}</strong> vendor cocok
+            Menampilkan <strong className="text-[#1D2421]">{vendors.length}</strong> dari{' '}
+            <strong className="text-[#1D2421]">{total}</strong> vendor cocok
           </span>
         </div>
 
@@ -295,7 +295,7 @@ export default function VendorDatabasePage({ onCountChange, onNotify }) {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[780px] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/60 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-[#DFD8CA] bg-[#F3EFE6] text-[11px] font-bold uppercase tracking-wider text-[#606863]">
                   <th className="px-5 py-3">Vendor</th>
                   <th className="px-4 py-3">Kategori &amp; Sumber</th>
                   <th className="px-4 py-3">Lokasi</th>
@@ -304,7 +304,7 @@ export default function VendorDatabasePage({ onCountChange, onNotify }) {
                   <th className="px-5 py-3 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E7E0D3]">
                 {vendors.map((vendor) => {
                   const origin =
                     ORIGIN_BADGE[vendor.origin_source] || ORIGIN_BADGE.internal_db
@@ -313,7 +313,7 @@ export default function VendorDatabasePage({ onCountChange, onNotify }) {
                   const isDeleting = deletingId === vendor.id
 
                   return (
-                    <tr key={vendor.id} className="transition hover:bg-slate-50/70">
+                    <tr key={vendor.id} className="transition hover:bg-[#F3EFE6]">
                       <td className="max-w-xs px-5 py-3.5 align-top">
                         <p className="font-bold text-slate-900">{vendor.nama_toko}</p>
                         <p className="mt-0.5 text-xs text-slate-500">

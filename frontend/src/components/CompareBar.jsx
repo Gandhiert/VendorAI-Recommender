@@ -14,9 +14,9 @@ export default function CompareBar({
       aria-label="Bar Perbandingan Vendor"
       className="fixed inset-x-0 bottom-4 z-40 mx-auto max-w-4xl px-4"
     >
-      <div className="flex flex-col items-stretch justify-between gap-3 rounded-2xl border border-slate-700/80 bg-slate-900/95 px-4 py-3.5 text-white shadow-2xl shadow-slate-900/30 backdrop-blur-md sm:flex-row sm:items-center sm:px-5">
+      <div className="flex flex-col items-stretch justify-between gap-3 rounded-2xl border border-[#2C5347] bg-[#162C25]/96 px-4 py-3.5 text-[#FAF7F0] shadow-2xl shadow-[#162C25]/35 backdrop-blur-md sm:flex-row sm:items-center sm:px-5">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-500/20 px-3 py-1.5 text-sm font-bold text-emerald-300">
+          <div className="inline-flex items-center gap-2 rounded-xl bg-[#244D40] px-3 py-1.5 text-sm font-bold text-[#DEC07A]">
             <Scale className="h-4 w-4" />
             <span>{selectedItems.length} Vendor dipilih</span>
           </div>
@@ -25,14 +25,14 @@ export default function CompareBar({
             {selectedItems.map((vendor) => (
               <span
                 key={vendor.vendor_id}
-                className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200"
+                className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-[#E5EFEA]"
               >
                 <span className="max-w-36 truncate">{vendor.name}</span>
                 <button
                   type="button"
                   onClick={() => onRemoveItem(vendor.vendor_id)}
                   aria-label={`Hapus ${vendor.name} dari perbandingan`}
-                  className="rounded-full p-0.5 text-slate-400 transition hover:bg-slate-700 hover:text-white"
+                  className="rounded-full p-0.5 text-[#A4C0B6] transition hover:bg-white/15 hover:text-white"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -45,7 +45,7 @@ export default function CompareBar({
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 hover:text-white sm:text-sm"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/8 px-3.5 py-2 text-xs font-semibold text-[#D6E5DF] transition hover:bg-white/15 hover:text-white sm:text-sm"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Reset
@@ -54,7 +54,7 @@ export default function CompareBar({
           <button
             type="button"
             onClick={onOpenCompare}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-emerald-400 sm:text-sm"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D8B46A] px-4 py-2 text-xs font-bold text-[#1D2421] shadow-sm transition hover:bg-[#E4C584] sm:text-sm"
           >
             <Scale className="h-4 w-4" />
             Bandingkan Sekarang

@@ -11,12 +11,12 @@ import {
 } from 'lucide-react'
 
 const META_BADGE_STYLE = {
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  partial: 'border-amber-200 bg-amber-50 text-amber-800',
-  not_found: 'border-slate-200 bg-slate-100 text-slate-600',
-  skipped: 'border-slate-200 bg-slate-100 text-slate-600',
-  unavailable: 'border-slate-200 bg-slate-100 text-slate-600',
-  failed: 'border-rose-200 bg-rose-50 text-rose-700',
+  success: 'border-[#BDD4C8] bg-[#E6F0EB] text-[#1C4D3D]',
+  partial: 'border-[#E2CCA2] bg-[#F6ECDA] text-[#7A5218]',
+  not_found: 'border-[#D7D0C3] bg-[#EDE8DE] text-[#575F5A]',
+  skipped: 'border-[#D7D0C3] bg-[#EDE8DE] text-[#575F5A]',
+  unavailable: 'border-[#D7D0C3] bg-[#EDE8DE] text-[#575F5A]',
+  failed: 'border-[#E0B8B8] bg-[#F7E6E6] text-[#8F3538]',
 }
 
 const META_LABEL = {
@@ -47,35 +47,35 @@ export default function SummaryBanner({ result }) {
       aria-label="Ringkasan Rekomendasi AI"
       className={`rounded-2xl border p-5 shadow-sm ${
         isSuccess
-          ? 'border-emerald-200 bg-gradient-to-br from-emerald-50/80 via-white to-teal-50/50'
+          ? 'border-[#BDD4C8] bg-gradient-to-br from-[#F3F7F4] via-[#FAF7F2] to-[#EFECE3]'
           : isPartial
-            ? 'border-teal-200 bg-gradient-to-br from-teal-50/70 via-white to-amber-50/40'
-            : 'border-slate-200 bg-white'
+            ? 'border-[#D6CEBE] bg-gradient-to-br from-[#F6F3EB] via-[#FAF7F2] to-[#F3EDE0]'
+            : 'border-[#D8D1C4] bg-[#FAF7F2]'
       }`}
     >
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1E5645] text-[#F6E8C8] shadow-sm">
             <Sparkles className="h-5 w-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-bold text-slate-900 sm:text-lg">
+              <h2 className="text-base font-bold text-[#1D2421] sm:text-lg">
                 Ringkasan Rekomendasi AI
               </h2>
 
               {isSuccess ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#BDD4C8] bg-[#E5F0EA] px-2.5 py-0.5 text-xs font-bold text-[#1B4B3B]">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Data Lengkap
                 </span>
               ) : isPartial ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#E2CCA2] bg-[#F6ECDA] px-2.5 py-0.5 text-xs font-bold text-[#7A5218]">
                   <AlertTriangle className="h-3.5 w-3.5" />
                   Sebagian Data Perlu Konfirmasi
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#D7D0C3] bg-[#EDE8DE] px-2.5 py-0.5 text-xs font-bold text-[#525A55]">
                   <Info className="h-3.5 w-3.5" />
                   Tidak Ditemukan
                 </span>
@@ -84,21 +84,17 @@ export default function SummaryBanner({ result }) {
               <span
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                   isLive
-                    ? 'border-emerald-200 bg-white text-emerald-700'
-                    : 'border-amber-200 bg-white text-amber-700'
+                    ? 'border-[#C5D8CE] bg-[#FDFBF7] text-[#1E5645]'
+                    : 'border-[#E2CCA2] bg-[#FDFBF7] text-[#8B6020]'
                 }`}
               >
-                {isLive ? (
-                  <Cpu className="h-3 w-3" />
-                ) : (
-                  <FlaskConical className="h-3 w-3" />
-                )}
+                {isLive ? <Cpu className="h-3 w-3" /> : <FlaskConical className="h-3 w-3" />}
                 {isLive ? 'Live Orchestrator' : 'Simulasi'}
               </span>
             </div>
 
             {summary?.recommendation && (
-              <p className="mt-2 text-sm leading-relaxed text-slate-800">
+              <p className="mt-2 text-sm leading-relaxed text-[#363F3A]">
                 {summary.recommendation}
               </p>
             )}
@@ -107,7 +103,7 @@ export default function SummaryBanner({ result }) {
       </div>
 
       {/* Metadata Enrichment & Request ID */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200/70 pt-3.5">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#E3DDD1] pt-3.5">
         <div className="flex flex-wrap items-center gap-2">
           {metaItems.map((item) => {
             const Icon = item.icon
@@ -128,7 +124,7 @@ export default function SummaryBanner({ result }) {
 
         {request_id && (
           <span
-            className="rounded-md bg-slate-100 px-2 py-1 font-mono text-[11px] text-slate-500"
+            className="rounded-md bg-[#EAE4D9] px-2 py-1 font-mono text-[11px] text-[#666E69]"
             title="ID pelacakan rekomendasi (tersimpan di Neon PostgreSQL)"
           >
             ID: {request_id.slice(0, 8)}

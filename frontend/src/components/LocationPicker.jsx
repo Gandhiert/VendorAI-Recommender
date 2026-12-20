@@ -10,8 +10,8 @@ function createPinIcon() {
       width: 28px;
       height: 28px;
       border-radius: 9999px 9999px 9999px 0;
-      background: #059669;
-      border: 3px solid #ffffff;
+      background: #1e5645;
+      border: 3px solid #faf7f2;
       box-shadow: 0 4px 10px rgba(15, 23, 42, 0.35);
       transform: rotate(-45deg);
       display: flex;
@@ -29,6 +29,7 @@ export default function LocationPicker({
   addressText,
   maxDistanceKm,
   onChangeLocation,
+  compact = false,
 }) {
   const mapContainerRef = useRef(null)
   const mapRef = useRef(null)
@@ -67,8 +68,8 @@ export default function LocationPicker({
     const radiusMeters = Math.max(1000, (Number(maxDistanceKm) || 25) * 1000)
     const circle = L.circle(initialPos, {
       radius: radiusMeters,
-      color: '#059669',
-      fillColor: '#10b981',
+      color: '#1e5645',
+      fillColor: '#286855',
       fillOpacity: 0.08,
       weight: 1.5,
       dashArray: '4 4',
@@ -97,7 +98,12 @@ export default function LocationPicker({
     markerRef.current = marker
     circleRef.current = circle
 
+    const resizeTimer = setTimeout(() => {
+      map.invalidateSize()
+    }, 380)
+
     return () => {
+      clearTimeout(resizeTimer)
       map.remove()
       mapRef.current = null
       markerRef.current = null
@@ -178,14 +184,18 @@ export default function LocationPicker({
   }
 
   return (
-    <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+    <div className="space-y-3 rounded-2xl border border-[#D8D1C4] bg-[#EFEAE0] p-4">
+      <div
+        className={`flex flex-col justify-between gap-2 ${
+          compact ? '' : 'sm:flex-row sm:items-center'
+        }`}
+      >
         <div>
-          <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-            <MapPin className="h-4 w-4 text-emerald-600" />
-            Lokasi Pengiriman / Pencarian Vendor <span className="text-rose-500">*</span>
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-[#1D2421]">
+            <MapPin className="h-4 w-4 text-[#1E5645]" />
+            Lokasi Pengiriman / Pencarian Vendor <span className="text-[#A63D40]">*</span>
           </span>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-[#606863]">
             Klik pada peta, geser pin hijau, pilih kota cepat, atau gunakan GPS perangkat Anda.
           </p>
         </div>
@@ -194,7 +204,7 @@ export default function LocationPicker({
           type="button"
           onClick={handleUseCurrentLocation}
           disabled={isLocating}
-          className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-emerald-600 bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
+          className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-[#1E5645] bg-[#1E5645] px-3.5 py-2 text-xs font-semibold text-[#FAF7F0] shadow-sm transition hover:bg-[#174437] disabled:opacity-60"
         >
           {isLocating ? (
             <>
@@ -239,8 +249,8 @@ export default function LocationPicker({
               }
               className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
                 isCurrent
-                  ? 'bg-emerald-600 text-white'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-800'
+                  ? 'bg-[#1E5645] text-[#FAF7F0]'
+                  : 'border border-[#CFC8B9] bg-[#FAF7F2] text-[#4C5550] hover:border-[#1E5645] hover:text-[#1E5645]'
               }`}
             >
               {city.label}
@@ -252,16 +262,16 @@ export default function LocationPicker({
       {/* Peta Interaktif Leaflet */}
       <div
         ref={mapContainerRef}
-        className="h-56 w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 sm:h-64"
+        className="h-56 w-full overflow-hidden rounded-xl border border-[#CFC8B9] bg-[#E3DDD0] sm:h-64"
         aria-label="Peta pilih lokasi pengguna"
       />
 
       {/* Info Koordinat & Input Label Alamat */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="sm:col-span-2">
+      <div className={`grid grid-cols-1 gap-3 ${compact ? '' : 'sm:grid-cols-3'}`}>
+        <div className={compact ? '' : 'sm:col-span-2'}>
           <label
             htmlFor="address_text"
-            className="mb-1 block text-xs font-semibold text-slate-600"
+            className="mb-1 block text-xs font-semibold text-[#555E59]"
           >
             Nama Wilayah / Alamat Acuan
           </label>
@@ -277,15 +287,15 @@ export default function LocationPicker({
               })
             }
             placeholder="Contoh: Surabaya, Jawa Timur"
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 sm:text-sm"
+            className="w-full rounded-xl border border-[#CFC8B9] bg-[#FDFBF7] px-3 py-2 text-xs text-[#1D2421] focus:border-[#1E5645] focus:outline-none focus:ring-2 focus:ring-[#1E5645]/15 sm:text-sm"
           />
         </div>
 
         <div>
-          <span className="mb-1 block text-xs font-semibold text-slate-600">
+          <span className="mb-1 block text-xs font-semibold text-[#555E59]">
             Koordinat Aktif
           </span>
-          <div className="flex h-[38px] items-center rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs text-slate-700">
+          <div className="flex h-[38px] items-center rounded-xl border border-[#D4CCBD] bg-[#FAF7F2] px-3 font-mono text-xs text-[#4C5550]">
             {Number(latitude).toFixed(4)}, {Number(longitude).toFixed(4)}
           </div>
         </div>

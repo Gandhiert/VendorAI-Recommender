@@ -29,21 +29,21 @@ export default function SearchHistory({
   return (
     <section
       aria-label="Riwayat Pencarian Terakhir"
-      className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+      className="rounded-2xl border border-[#D8D1C4] bg-[#FAF7F2] p-4 shadow-sm sm:p-5"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <History className="h-4 w-4 text-emerald-600" />
-          <h2 className="text-sm font-bold text-slate-900">
+          <History className="h-4 w-4 text-[#1E5645]" />
+          <h2 className="text-sm font-bold text-[#1D2421]">
             Riwayat Rekomendasi Tersimpan
           </h2>
           {historyItems.length > 0 && (
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+            <span className="rounded-full bg-[#EAE4D9] px-2 py-0.5 text-[11px] font-semibold text-[#555E59]">
               {historyItems.length}
             </span>
           )}
         </div>
-        <span className="text-xs text-slate-400">
+        <span className="text-xs text-[#737B75]">
           Klik riwayat untuk membuka hasil tersimpan secara instan
         </span>
       </div>
@@ -66,24 +66,24 @@ export default function SearchHistory({
             return (
               <div
                 key={item.id}
-                className="group relative flex flex-col justify-between rounded-xl border border-slate-200/90 bg-slate-50/60 p-3 transition hover:border-emerald-300 hover:bg-emerald-50/40"
+                className="group relative flex flex-col justify-between rounded-xl border border-[#DCD5C8] bg-[#F1ECE2] p-3 transition hover:border-[#1E5645] hover:bg-[#E8F0EC]"
               >
                 <button
                   type="button"
                   onClick={() => onSelectHistory(item)}
                   className="w-full pr-7 text-left focus:outline-none"
                 >
-                  <p className="line-clamp-1 text-xs font-bold text-slate-800 group-hover:text-emerald-900">
+                  <p className="line-clamp-1 text-xs font-bold text-[#1D2421] group-hover:text-[#184839]">
                     {item.keyword} ({item.quantity} {item.unit || 'pcs'})
                   </p>
 
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                    <span className="rounded-md bg-white px-1.5 py-0.5 font-semibold capitalize text-slate-700 ring-1 ring-slate-200/80">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#5F6863]">
+                    <span className="rounded-md bg-[#FAF7F2] px-1.5 py-0.5 font-semibold capitalize text-[#3A433E] ring-1 ring-[#D6CFC2]">
                       {item.category}
                     </span>
 
                     {isDiscoveryHistory && (
-                      <span className="inline-flex items-center gap-0.5 rounded-md bg-indigo-50 px-1.5 py-0.5 font-semibold text-indigo-700 ring-1 ring-indigo-200/80">
+                      <span className="inline-flex items-center gap-0.5 rounded-md bg-[#E9EEF5] px-1.5 py-0.5 font-semibold text-[#2E3E5C] ring-1 ring-[#C5CFE0]">
                         <Sparkles className="h-2.5 w-2.5" />
                         Rekomendasi AI
                       </span>
@@ -102,17 +102,17 @@ export default function SearchHistory({
                     </span>
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-200/60 pt-1.5 text-[11px]">
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#DCD5C8] pt-1.5 text-[11px]">
                     {item.top_vendor_name ? (
-                      <span className="inline-flex min-w-0 items-center gap-1 font-medium text-emerald-800">
-                        <Trophy className="h-3 w-3 shrink-0 text-emerald-600" />
+                      <span className="inline-flex min-w-0 items-center gap-1 font-medium text-[#1C4D3D]">
+                        <Trophy className="h-3 w-3 shrink-0 text-[#B88227]" />
                         <span className="shrink-0 font-bold">Rank 1:</span>
                         <span className="truncate">{item.top_vendor_name}</span>
                       </span>
                     ) : (
-                      <span className="text-slate-400">0 vendor cocok</span>
+                      <span className="text-[#7D857F]">0 vendor cocok</span>
                     )}
-                    <Eye className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:text-emerald-600" />
+                    <Eye className="h-3.5 w-3.5 shrink-0 text-[#7D857F] transition group-hover:text-[#1E5645]" />
                   </div>
                 </button>
 

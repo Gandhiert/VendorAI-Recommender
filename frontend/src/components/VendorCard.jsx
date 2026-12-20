@@ -69,9 +69,9 @@ function getRankPresentation(rank) {
     return {
       title: 'Rank 1',
       subtitle: 'Rekomendasi Utama',
-      pill: 'bg-emerald-600 text-white',
-      box: 'border-emerald-200 bg-emerald-50/80 text-emerald-900',
-      iconColor: 'text-emerald-600',
+      pill: 'bg-[#1E5645] text-[#FAF7F0]',
+      box: 'border-[#E2CCA2] bg-[#F6ECDA] text-[#5B3D11]',
+      iconColor: 'text-[#B88227]',
       Icon: Trophy,
     }
   }
@@ -79,18 +79,18 @@ function getRankPresentation(rank) {
     return {
       title: 'Rank 2',
       subtitle: 'Alternatif Terbaik',
-      pill: 'bg-teal-700 text-white',
-      box: 'border-teal-200 bg-teal-50/70 text-teal-900',
-      iconColor: 'text-teal-600',
+      pill: 'bg-[#2E3E5C] text-[#F4F6FA]',
+      box: 'border-[#C5CFE0] bg-[#E9EEF5] text-[#24324B]',
+      iconColor: 'text-[#2E3E5C]',
       Icon: Award,
     }
   }
   return {
     title: `Rank ${rank}`,
     subtitle: 'Opsi Tambahan',
-    pill: 'bg-slate-800 text-white',
-    box: 'border-slate-200 bg-slate-50 text-slate-800',
-    iconColor: 'text-slate-600',
+    pill: 'bg-[#464F4A] text-[#FAF7F0]',
+    box: 'border-[#D7D0C3] bg-[#EFEAE0] text-[#363E39]',
+    iconColor: 'text-[#666F6A]',
     Icon: Award,
   }
 }
@@ -137,14 +137,14 @@ export default function VendorCard({
 
   return (
     <article
-      className={`rounded-2xl border bg-white p-5 transition-all duration-200 sm:p-6 ${
+      className={`rounded-2xl border bg-[#FAF7F2] p-5 transition-all duration-200 sm:p-6 ${
         isSelectedForCompare
-          ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-md'
+          ? 'border-[#1E5645] ring-2 ring-[#1E5645]/20 shadow-md'
           : isDiscovery
-            ? 'border-indigo-200/90 shadow-sm hover:border-indigo-300 hover:shadow-md'
+            ? 'border-[#C5CFE0] shadow-sm'
             : vendor.rank === 1
-              ? 'border-emerald-200 shadow-sm hover:border-emerald-300 hover:shadow-md'
-              : 'border-slate-200 shadow-sm hover:border-slate-300 hover:shadow-md'
+              ? 'border-[#D8C5A0] shadow-sm'
+              : 'border-[#D8D1C4] shadow-sm'
       }`}
     >
       {/* Header Row: Rank, Name, Badges & Clean Rank Card (Tanpa Skor CBF Mentah) */}
@@ -158,12 +158,12 @@ export default function VendorCard({
             </span>
 
             {isDiscovery ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#C5CFE0] bg-[#E9EEF5] px-2.5 py-0.5 text-xs font-semibold text-[#2E3E5C]">
                 <Sparkles className="h-3 w-3" />
                 Rekomendasi AI &middot; Kandidat Baru
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#BDD4C8] bg-[#E5F0EA] px-2.5 py-0.5 text-xs font-semibold text-[#1B4B3B]">
                 <Database className="h-3 w-3" />
                 Vendor Existing
               </span>
@@ -229,10 +229,10 @@ export default function VendorCard({
 
       {/* Alasan Rekomendasi AI */}
       {vendor.reason && (
-        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/50 px-3.5 py-3 text-xs leading-relaxed text-slate-800 sm:text-sm">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#C5D8CE] bg-[#E8F1EC] px-3.5 py-3 text-xs leading-relaxed text-[#25312C] sm:text-sm">
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#1E5645]" />
           <div>
-            <span className="font-bold text-emerald-900">Alasan Rekomendasi: </span>
+            <span className="font-bold text-[#174235]">Alasan Rekomendasi: </span>
             {vendor.reason}
           </div>
         </div>
@@ -242,24 +242,24 @@ export default function VendorCard({
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="space-y-3">
           {/* Ringkasan Ulasan Google Maps */}
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5">
-            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
-              <MessageSquareQuote className="h-3.5 w-3.5 text-teal-600" />
+          <div className="rounded-xl border border-[#E2DBCE] bg-[#F1ECE2] p-3.5">
+            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#5A635E]">
+              <MessageSquareQuote className="h-3.5 w-3.5 text-[#1E5645]" />
               Ringkasan Ulasan Pelanggan (AI)
             </div>
             {business.review_summary ? (
-              <p className="text-xs leading-relaxed text-slate-700 sm:text-sm">
+              <p className="text-xs leading-relaxed text-[#2F3833] sm:text-sm">
                 {business.review_summary}
               </p>
             ) : (
-              <p className="text-xs italic text-slate-400">
+              <p className="text-xs italic text-[#7B827C]">
                 Ringkasan ulasan belum tersedia untuk vendor ini.
               </p>
             )}
           </div>
 
           {/* Info Produk */}
-          <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
+          <div className="rounded-xl border border-[#E2DBCE] bg-[#F5F1E9] p-3.5">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
                 <Package className="h-3.5 w-3.5 text-emerald-600" />
@@ -314,7 +314,7 @@ export default function VendorCard({
         </div>
 
         {/* Estimasi Ongkir Termurah */}
-        <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-3.5">
+        <div className="flex flex-col justify-between rounded-xl border border-[#E2DBCE] bg-[#F5F1E9] p-3.5">
           <div>
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
@@ -414,7 +414,7 @@ export default function VendorCard({
                 type="button"
                 disabled={isSavingToDb}
                 onClick={() => onSaveToDatabase(vendor)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 transition hover:bg-indigo-700 disabled:opacity-60 sm:text-sm"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2E3E5C] px-4 py-2 text-xs font-semibold text-[#F4F6FA] shadow-sm transition hover:bg-[#233048] disabled:opacity-60 sm:text-sm"
               >
                 {isSavingToDb ? (
                   <>
@@ -438,7 +438,7 @@ export default function VendorCard({
               href={waLink}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5645] px-3.5 py-2 text-xs font-semibold text-[#FAF7F0] shadow-sm transition hover:bg-[#174437]"
             >
               <MessageCircle className="h-3.5 w-3.5" />
               WhatsApp

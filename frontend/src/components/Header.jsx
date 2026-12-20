@@ -22,38 +22,38 @@ export default function Header({
   const isLiveAI = orchestratorMode === 'live' || orchestratorMode === 'remote'
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 border-b border-[#244339] bg-[#162C25]/97 text-[#F6F2EA] shadow-md shadow-[#162C25]/15 backdrop-blur-md">
+      <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Brand */}
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-sm shadow-emerald-600/20">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#286855] to-[#1B4A3C] text-[#F7E7C4] shadow-sm ring-1 ring-[#D4A853]/35">
               <Building2 className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+              <h1 className="text-lg font-bold tracking-tight text-[#FAF7F0] sm:text-xl">
                 VendorAI Recommender
               </h1>
-              <p className="text-xs font-medium text-slate-500 sm:text-sm">
+              <p className="text-xs font-medium text-[#A4C0B6] sm:text-sm">
                 Asisten Pengadaan Firaza &middot; Handuk, Sarung &amp; Kardus
               </p>
             </div>
           </div>
 
-          {/* Status Badges */}
+          {/* Status Badges (Tenang & Elegan) */}
           <div className="flex flex-wrap items-center gap-2">
             {isOnline && (
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
                   isLiveAI
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                    ? 'border-[#3B7361] bg-[#1F3F35] text-[#CDE5DC]'
+                    : 'border-[#7E6334] bg-[#362C1B] text-[#EED4A2]'
                 }`}
               >
                 {isLiveAI ? (
-                  <Cpu className="h-3.5 w-3.5 text-emerald-600" />
+                  <Cpu className="h-3.5 w-3.5 text-[#7CC2A9]" />
                 ) : (
-                  <FlaskConical className="h-3.5 w-3.5 text-amber-600" />
+                  <FlaskConical className="h-3.5 w-3.5 text-[#DFB56B]" />
                 )}
                 {isLiveAI ? 'AI Orchestrator Live' : 'Mode Simulasi'}
               </span>
@@ -62,16 +62,16 @@ export default function Header({
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
                 isChecking
-                  ? 'border-slate-200 bg-slate-50 text-slate-500'
+                  ? 'border-white/15 bg-white/5 text-[#B4C8C1]'
                   : isOnline
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                    : 'border-rose-200 bg-rose-50 text-rose-700'
+                    ? 'border-[#336455] bg-[#1B382F] text-[#C8E0D7]'
+                    : 'border-[#804143] bg-[#3A1E20] text-[#F1B8BA]'
               }`}
             >
               {isOnline ? (
-                <Wifi className="h-3.5 w-3.5 text-emerald-600" />
+                <Wifi className="h-3.5 w-3.5 text-[#7CC2A9]" />
               ) : (
-                <WifiOff className="h-3.5 w-3.5 text-rose-500" />
+                <WifiOff className="h-3.5 w-3.5 text-[#E58A8D]" />
               )}
               {isChecking
                 ? 'Memeriksa API...'
@@ -82,34 +82,28 @@ export default function Header({
 
             {isOnline && databaseType && (
               <span
-                className={`hidden items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold sm:inline-flex ${
-                  isPostgres
-                    ? 'border-sky-200 bg-sky-50 text-sky-800'
-                    : 'border-slate-200 bg-slate-100 text-slate-700'
-                }`}
+                className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 text-xs font-semibold text-[#D6E2DC] sm:inline-flex"
                 title="Database riwayat pencarian"
               >
-                <Database
-                  className={`h-3.5 w-3.5 ${isPostgres ? 'text-sky-600' : 'text-slate-500'}`}
-                />
+                <Database className="h-3.5 w-3.5 text-[#D8B46A]" />
                 {isPostgres ? 'Neon + MongoDB' : 'SQLite Lokal'}
               </span>
             )}
           </div>
         </div>
 
-        {/* Navigation Tabs: Rekomendasi Vendor vs Database Vendor */}
+        {/* Navigation Tabs */}
         <nav
           aria-label="Navigasi Utama"
-          className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-2.5"
+          className="mt-3 flex items-center gap-1.5 border-t border-white/10 pt-2.5"
         >
           <button
             type="button"
             onClick={() => onChangeTab('recommend')}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition sm:text-sm ${
               activeTab === 'recommend'
-                ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                ? 'bg-[#F5EFE4] text-[#162C25] shadow-sm'
+                : 'text-[#B8CFC6] hover:bg-white/10 hover:text-[#FAF7F0]'
             }`}
           >
             <Compass className="h-4 w-4" />
@@ -121,8 +115,8 @@ export default function Header({
             onClick={() => onChangeTab('database')}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition sm:text-sm ${
               activeTab === 'database'
-                ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                ? 'bg-[#F5EFE4] text-[#162C25] shadow-sm'
+                : 'text-[#B8CFC6] hover:bg-white/10 hover:text-[#FAF7F0]'
             }`}
           >
             <Database className="h-4 w-4" />
@@ -131,8 +125,8 @@ export default function Header({
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                   activeTab === 'database'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-200/80 text-slate-700'
+                    ? 'bg-[#162C25]/12 text-[#162C25]'
+                    : 'bg-white/12 text-[#E5EFEA]'
                 }`}
               >
                 {mongoVendorCount}
