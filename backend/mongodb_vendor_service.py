@@ -36,6 +36,14 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _normalize_store_name(value: Any) -> str:
+    return " ".join(str(value or "").strip().lower().split())
+
+
+def _normalize_url_key(value: Any) -> str:
+    return str(value or "").strip().lower().rstrip("/")
+
+
 def _use_live_mongodb() -> bool:
     return detect_orchestrator_mode() == "live"
 
@@ -339,35 +347,63 @@ async def create_db_vendor(payload: dict[str, Any]) -> dict[str, Any]:
 
     if not _use_live_mongodb():
         store = _init_sim_store()
+        new_name_key = _normalize_store_name(doc["nama_toko"])
+        new_kw = str(doc.get("keyword") or "").strip().lower()
+        new_gmaps = _normalize_url_key(doc.get("link_gmaps"))
         for existing in store:
-            if existing["id"] == doc["id"] or (
-                doc.get("place_id") and existing.get("place_id") == doc["place_id"]
-            ):
+            same_id = existing["id"] == doc["id"]
+            same_place = bool(doc.get("place_id") and existing.get("place_id") == doc["place_id"])
+            same_name_cat = (
+                _normalize_store_name(existing.get("nama_toko")) == new_name_key
+                and str(existing.get("keyword") or "").strip().lower() == new_kw
+            )
+            same_gmaps = bool(new_gmaps and _normalize_url_key(existing.get("link_gmaps")) == new_gmaps)
+            if same_id or same_place or same_name_cat or same_gmaps:
                 raise HTTPException(
                     status_code=http_status.HTTP_409_CONFLICT,
-                    detail=f"Vendor '{existing['nama_toko']}' sudah terdaftar di database.",
+                    detail=(
+                        f"Data duplikat ditolak: vendor '{existing['nama_toko']}' "
+                        f"(kategori {existing.get('keyword')}) sudah terdaftar di database."
+                    ),
                 )
         doc["updated_at"] = doc["updated_at"].isoformat()
         store.insert(0, doc)
         return _serialize_vendor_doc(doc)
 
     from app.database.mongodb import get_database  # type: ignore
+    from pymongo.errors import DuplicateKeyError  # type: ignore
 
     col = get_database()["vendors"]
 
-    # Cek duplikat berdasarkan id atau place_id
-    dup = await col.find_one({"id": doc["id"]}, {"_id": 0, "id": 1, "nama_toko": 1})
+    # Skenario Uji 1: Cek duplikat ketat (id, place_id, link_gmaps, dan nama_toko + kategori)
+    dup = await col.find_one({"id": doc["id"]}, {"_id": 0, "id": 1, "nama_toko": 1, "keyword": 1})
     if dup is None and doc.get("place_id"):
         dup = await col.find_one(
-            {"place_id": doc["place_id"]}, {"_id": 0, "id": 1, "nama_toko": 1}
+            {"place_id": doc["place_id"]}, {"_id": 0, "id": 1, "nama_toko": 1, "keyword": 1}
         )
+    if dup is None and doc.get("link_gmaps"):
+        dup = await col.find_one(
+            {"link_gmaps": doc["link_gmaps"]}, {"_id": 0, "id": 1, "nama_toko": 1, "keyword": 1}
+        )
+    if dup is None:
+        new_name_key = _normalize_store_name(doc["nama_toko"])
+        same_cat_docs = await col.find(
+            {"keyword": doc["keyword"]},
+            {"_id": 0, "id": 1, "nama_toko": 1, "keyword": 1},
+        ).to_list(length=5000)
+        for cand in same_cat_docs:
+            if _normalize_store_name(cand.get("nama_toko")) == new_name_key:
+                dup = cand
+                break
+
     if dup is not None:
         raise HTTPException(
             status_code=http_status.HTTP_409_CONFLICT,
-            detail=f"Vendor '{dup.get('nama_toko') or dup.get('id')}' sudah tersimpan di database MongoDB.",
+            detail=(
+                f"Data duplikat ditolak: vendor '{dup.get('nama_toko') or dup.get('id')}' "
+                f"(kategori {dup.get('keyword') or doc['keyword']}) sudah terdaftar di database MongoDB."
+            ),
         )
-
-    from pymongo.errors import DuplicateKeyError  # type: ignore
 
     embedding_text = _build_embedding_text(doc)
     embedding = await _compute_embedding(embedding_text)
@@ -380,7 +416,7 @@ async def create_db_vendor(payload: dict[str, Any]) -> dict[str, Any]:
     except DuplicateKeyError as exc:
         raise HTTPException(
             status_code=http_status.HTTP_409_CONFLICT,
-            detail=f"Vendor '{doc['nama_toko']}' sudah tersimpan di database MongoDB.",
+            detail=f"Data duplikat ditolak: vendor '{doc['nama_toko']}' sudah terdaftar di database MongoDB.",
         ) from exc
     return _serialize_vendor_doc(doc)
 
@@ -393,6 +429,22 @@ async def update_db_vendor(vendor_id: str, payload: dict[str, Any]) -> dict[str,
             if existing["id"] == vendor_id:
                 updated = _normalize_vendor_document(payload, existing_doc=existing)
                 updated["id"] = vendor_id
+                new_name_key = _normalize_store_name(updated["nama_toko"])
+                new_kw = str(updated.get("keyword") or "").strip().lower()
+                for other in store:
+                    if other["id"] == vendor_id:
+                        continue
+                    if (
+                        _normalize_store_name(other.get("nama_toko")) == new_name_key
+                        and str(other.get("keyword") or "").strip().lower() == new_kw
+                    ):
+                        raise HTTPException(
+                            status_code=http_status.HTTP_409_CONFLICT,
+                            detail=(
+                                f"Data duplikat ditolak: vendor '{other['nama_toko']}' "
+                                f"(kategori {other.get('keyword')}) sudah terdaftar di database."
+                            ),
+                        )
                 updated["updated_at"] = updated["updated_at"].isoformat()
                 store[idx] = updated
                 return _serialize_vendor_doc(updated)
@@ -413,6 +465,22 @@ async def update_db_vendor(vendor_id: str, payload: dict[str, Any]) -> dict[str,
 
     updated = _normalize_vendor_document(payload, existing_doc=existing)
     updated["id"] = vendor_id
+
+    # Cek duplikat nama_toko + kategori terhadap vendor lain saat edit
+    new_name_key = _normalize_store_name(updated["nama_toko"])
+    same_cat_docs = await col.find(
+        {"keyword": updated["keyword"], "id": {"$ne": vendor_id}},
+        {"_id": 0, "id": 1, "nama_toko": 1, "keyword": 1},
+    ).to_list(length=5000)
+    for other in same_cat_docs:
+        if _normalize_store_name(other.get("nama_toko")) == new_name_key:
+            raise HTTPException(
+                status_code=http_status.HTTP_409_CONFLICT,
+                detail=(
+                    f"Data duplikat ditolak: vendor '{other.get('nama_toko')}' "
+                    f"(kategori {other.get('keyword')}) sudah terdaftar di database MongoDB."
+                ),
+            )
 
     embedding_text = _build_embedding_text(updated)
     embedding = await _compute_embedding(embedding_text)

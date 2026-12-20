@@ -287,6 +287,31 @@ class TestVendorAIBackendV2(unittest.TestCase):
         )
         self.assertEqual(del_again.status_code, 404)
 
+    def test_uat_scenarios_duplicate_vendor_and_invalid_quantity(self) -> None:
+        # Skenario Uji 1: Data vendor yang sama (nama + kategori sama meski beda kapital/spasi, tanpa id/place_id) ditolak 409
+        manual_dup_payload = {
+            "nama_toko": "  surya   baru  ",
+            "keyword": "sarung",
+            "tipe_toko": "Toko Grosir",
+            "location": {"latitude": -7.24, "longitude": 112.74, "city": "Surabaya"},
+        }
+        dup_resp = requests.post(
+            f"{self.base_url}/api/v1/db/vendors", json=manual_dup_payload, timeout=5
+        )
+        self.assertEqual(dup_resp.status_code, 409)
+        self.assertIn("duplikat", dup_resp.json()["detail"].lower())
+
+        # Skenario Uji 2: Kuantitas 0 atau negatif ditolak 422
+        for bad_qty in (0, -5):
+            bad_req = {
+                "product": {"category": "sarung", "keyword": "sarung grosir", "quantity": bad_qty},
+                "user_location": {"latitude": -7.2575, "longitude": 112.7521},
+            }
+            resp = requests.post(
+                f"{self.base_url}/api/v1/recommendations", json=bad_req, timeout=5
+            )
+            self.assertEqual(resp.status_code, 422)
+
     def test_legacy_vendors_and_cors(self) -> None:
         vendors_resp = requests.get(f"{self.base_url}/api/vendors", timeout=5)
         self.assertEqual(vendors_resp.status_code, 200)

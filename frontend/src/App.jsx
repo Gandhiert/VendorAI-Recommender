@@ -226,8 +226,25 @@ export default function App() {
     setResultTab('existing')
   }
 
+  const validateFormQuantity = () => {
+    const raw = String(formState.quantity ?? '').trim()
+    const num = raw === '' ? Number.NaN : Number(raw)
+    if (raw === '' || !Number.isInteger(num) || num < 1) {
+      const msg =
+        num < 0
+          ? 'Kuantitas barang tidak boleh bernilai negatif. Pencarian vendor tidak dapat dilakukan.'
+          : num === 0
+            ? 'Kuantitas barang tidak boleh 0 (minimal 1). Pencarian vendor tidak dapat dilakukan.'
+            : 'Kuantitas barang wajib diisi bilangan bulat minimal 1.'
+      showToast('error', msg)
+      return false
+    }
+    return true
+  }
+
   // Alur 1: Rekomendasi Vendor Existing
   const handleSubmitSearch = async () => {
+    if (!validateFormQuantity()) return
     const payload = buildOrchestratorPayload(formState)
     if (!payload.product.keyword) return
 
@@ -260,6 +277,7 @@ export default function App() {
 
   // Alur 2: Rekomendasi AI
   const handleRunAiDiscovery = async () => {
+    if (!lastPayload && !validateFormQuantity()) return
     const payload = lastPayload || buildOrchestratorPayload(formState)
     if (!payload.product.keyword) {
       showToast('error', 'Isi kata kunci produk terlebih dahulu di panel kiri.')
@@ -307,7 +325,11 @@ export default function App() {
     } catch (err) {
       if (err.status === 409) {
         setSavedVendorIds((prev) => ({ ...prev, [vid]: true }))
-        showToast('success', `"${vendor.name}" sudah terdaftar di Database Vendor.`)
+        showToast(
+          'error',
+          err.message ||
+            `Data duplikat ditolak: "${vendor.name}" sudah terdaftar di Database Vendor.`
+        )
       } else {
         showToast('error', err.message || 'Gagal menyimpan vendor ke MongoDB.')
       }
@@ -580,6 +602,7 @@ export default function App() {
                 onApplyExample={handleApplyExample}
                 onReset={handleResetForm}
                 onSubmit={handleSubmitSearch}
+                onValidationError={(msg) => showToast('error', msg)}
                 isLoading={isLoading}
               />
             </aside>

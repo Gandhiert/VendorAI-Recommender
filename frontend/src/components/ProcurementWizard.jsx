@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Bath,
@@ -43,45 +44,40 @@ export default function ProcurementWizard({
   onApplyExample,
   onReset,
   onSubmit,
+  onValidationError,
   isLoading,
 }) {
   const [step, setStep] = useState(0)
+  const quantityInputRef = useRef(null)
 
-  const parsedQuantity = Number.parseInt(String(formState.quantity ?? '').trim(), 10)
-  const quantityValid = Number.isInteger(parsedQuantity) && parsedQuantity >= 1
-  const quantityError =
-    String(formState.quantity ?? '').trim() !== '' && !quantityValid
-      ? 'Jumlah barang minimal 1 (tidak boleh 0 atau negatif).'
-      : String(formState.quantity ?? '').trim() === ''
-        ? 'Jumlah barang wajib diisi (minimal 1).'
-        : null
+  const rawQuantity = String(formState.quantity ?? '').trim()
+  const numericQuantity = rawQuantity === '' ? Number.NaN : Number(rawQuantity)
+  const quantityValid =
+    rawQuantity !== '' && Number.isInteger(numericQuantity) && numericQuantity >= 1
 
-  const productValid =
-    formState.keyword.trim().length > 0 &&
-    formState.category.trim().length > 0 &&
-    quantityValid
+  let quantityError = null
+  if (rawQuantity === '') {
+    quantityError =
+      'Kuantitas barang wajib diisi minimal 1. Pencarian vendor tidak dapat dilakukan.'
+  } else if (!Number.isFinite(numericQuantity) || !Number.isInteger(numericQuantity)) {
+    quantityError =
+      'Kuantitas barang harus berupa bilangan bulat minimal 1. Pencarian vendor tidak dapat dilakukan.'
+  } else if (numericQuantity < 0) {
+    quantityError =
+      'Kuantitas barang tidak boleh bernilai negatif. Pencarian vendor tidak dapat dilakukan.'
+  } else if (numericQuantity === 0) {
+    quantityError =
+      'Kuantitas barang tidak boleh 0 (minimal 1). Pencarian vendor tidak dapat dilakukan.'
+  }
+
+  const parsedQuantity = quantityValid ? numericQuantity : 0
+  const hasKeyword = formState.keyword.trim().length > 0 && formState.category.trim().length > 0
+  const productValid = hasKeyword && quantityValid
   const canSubmit = productValid && !isLoading
 
-  const blockInvalidIntKeys = (event) => {
+  const blockInvalidShipKeys = (event) => {
     if (['-', '+', 'e', 'E', '.', ','].includes(event.key)) {
       event.preventDefault()
-    }
-  }
-
-  const handleQuantityChange = (rawValue) => {
-    // Hanya terima digit 0-9 (tolak minus/desimal/huruf dari ketikan maupun paste)
-    const digitsOnly = String(rawValue).replace(/\D/g, '')
-    if (digitsOnly === '') {
-      onChangeField('quantity', '')
-      return
-    }
-    const num = Number.parseInt(digitsOnly, 10)
-    onChangeField('quantity', num <= 0 ? '' : String(num))
-  }
-
-  const handleQuantityBlur = () => {
-    if (!quantityValid) {
-      onChangeField('quantity', '1')
     }
   }
 
@@ -99,13 +95,33 @@ export default function ProcurementWizard({
     onChangeField(field, String(num))
   }
 
-  const goNext = () => setStep((s) => Math.min(STEPS.length - 1, s + 1))
+  const focusQuantityError = () => {
+    setStep(0)
+    setTimeout(() => {
+      quantityInputRef.current?.focus()
+    }, 60)
+    onValidationError?.(quantityError || 'Kuantitas barang tidak valid (minimal 1).')
+  }
+
+  const goNext = () => {
+    if (step === 0 && !quantityValid) {
+      focusQuantityError()
+      return
+    }
+    setStep((s) => Math.min(STEPS.length - 1, s + 1))
+  }
   const goBack = () => setStep((s) => Math.max(0, s - 1))
 
   const handleSubmit = (event) => {
     event?.preventDefault()
-    if (!canSubmit) {
+    if (isLoading) return
+    if (!quantityValid) {
+      focusQuantityError()
+      return
+    }
+    if (!hasKeyword) {
       setStep(0)
+      onValidationError?.('Kata kunci produk wajib diisi terlebih dahulu.')
       return
     }
     onSubmit()
@@ -142,6 +158,7 @@ export default function ProcurementWizard({
   return (
     <form
       onSubmit={handleSubmit}
+      noValidate
       aria-label="Form Kebutuhan Pengadaan"
       className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#D6CFC2] bg-[#F6F2EA] shadow-md shadow-[#162C25]/5"
     >
@@ -339,17 +356,15 @@ export default function ProcurementWizard({
                     −
                   </button>
                   <input
+                    ref={quantityInputRef}
                     id="quantity"
                     type="number"
                     inputMode="numeric"
-                    min="1"
                     step="1"
-                    required
                     value={formState.quantity}
-                    onKeyDown={blockInvalidIntKeys}
-                    onChange={(e) => handleQuantityChange(e.target.value)}
-                    onBlur={handleQuantityBlur}
+                    onChange={(e) => onChangeField('quantity', e.target.value)}
                     placeholder="1"
+                    aria-invalid={Boolean(quantityError)}
                     className="w-full min-w-0 bg-transparent py-2.5 text-center text-sm font-semibold text-[#1D2421] focus:outline-none"
                   />
                   <button
@@ -365,11 +380,6 @@ export default function ProcurementWizard({
                     +
                   </button>
                 </div>
-                {quantityError && (
-                  <p className="mt-1 text-[11px] font-medium text-[#A63D40]">
-                    {quantityError}
-                  </p>
-                )}
               </div>
               <div className="col-span-2">
                 <label
@@ -391,6 +401,15 @@ export default function ProcurementWizard({
                   ))}
                 </select>
               </div>
+              {quantityError && (
+                <div
+                  role="alert"
+                  className="col-span-5 flex animate-fade-in items-start gap-2 rounded-xl border border-[#D9A7A8] bg-[#F7E7E7] px-3 py-2 text-xs font-medium text-[#7D282A]"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#A63D40]" />
+                  <span>{quantityError}</span>
+                </div>
+              )}
             </div>
 
             {/* Spesifikasi */}
@@ -600,7 +619,7 @@ export default function ProcurementWizard({
                       min="1"
                       step="1"
                       value={formState.weightPerUnitGram}
-                      onKeyDown={blockInvalidIntKeys}
+                      onKeyDown={blockInvalidShipKeys}
                       onChange={(e) =>
                         handleNonNegativeChange('weightPerUnitGram', e.target.value, {
                           allowZero: false,
@@ -623,7 +642,7 @@ export default function ProcurementWizard({
                       min="0"
                       step="1"
                       value={formState.itemValueIdr}
-                      onKeyDown={blockInvalidIntKeys}
+                      onKeyDown={blockInvalidShipKeys}
                       onChange={(e) =>
                         handleNonNegativeChange('itemValueIdr', e.target.value, {
                           allowZero: true,
@@ -648,7 +667,9 @@ export default function ProcurementWizard({
                   value={
                     productValid
                       ? `${formState.keyword} · ${formState.quantity} ${formState.unit}`
-                      : 'Belum diisi'
+                      : !quantityValid
+                        ? `Kuantitas tidak valid (${rawQuantity || 'kosong'})`
+                        : 'Belum diisi'
                   }
                   warn={!productValid}
                   onEdit={() => setStep(0)}
@@ -672,6 +693,16 @@ export default function ProcurementWizard({
 
       {/* Footer Navigasi */}
       <div className="space-y-2.5 border-t border-[#DFD8CA] bg-[#EFEAE0] px-5 py-4">
+        {quantityError && step !== 0 && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-[#D9A7A8] bg-[#F7E7E7] px-3 py-2 text-[11px] font-medium text-[#7D282A]"
+          >
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A63D40]" />
+            <span>{quantityError}</span>
+          </div>
+        )}
+
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -687,7 +718,7 @@ export default function ProcurementWizard({
             <button
               type="button"
               onClick={goNext}
-              disabled={step === 0 && !productValid}
+              disabled={step === 0 && !hasKeyword}
               className="inline-flex items-center gap-1 rounded-xl border border-[#BBD4C8] bg-[#E5EFEA] px-3.5 py-2 text-xs font-semibold text-[#184839] transition hover:bg-[#D7E8DF] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Lanjut
@@ -697,14 +728,25 @@ export default function ProcurementWizard({
         </div>
         <button
           type="submit"
-          disabled={!canSubmit}
-          className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-[#1B4E3F] to-[#24604E] px-5 py-3 text-sm font-bold text-[#FAF7F0] shadow-md shadow-[#162C25]/20 transition hover:from-[#164033] hover:to-[#1E5242] disabled:cursor-not-allowed disabled:from-[#BFB8AA] disabled:to-[#BFB8AA] disabled:shadow-none"
+          disabled={isLoading || !hasKeyword}
+          className={`group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl px-5 py-3 text-sm font-bold shadow-md transition ${
+            !canSubmit && hasKeyword && !isLoading
+              ? 'border border-[#D9A7A8] bg-[#EFE2E2] text-[#7D282A] shadow-none hover:bg-[#F7E7E7]'
+              : 'bg-gradient-to-r from-[#1B4E3F] to-[#24604E] text-[#FAF7F0] shadow-[#162C25]/20 hover:from-[#164033] hover:to-[#1E5242] disabled:cursor-not-allowed disabled:from-[#BFB8AA] disabled:to-[#BFB8AA] disabled:shadow-none'
+          }`}
         >
-          <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/15 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+          {canSubmit && (
+            <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/15 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+          )}
           {isLoading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
               AI sedang bekerja...
+            </>
+          ) : !quantityValid && hasKeyword ? (
+            <>
+              <AlertCircle className="h-4 w-4" />
+              Perbaiki Kuantitas (Minimal 1)
             </>
           ) : (
             <>
