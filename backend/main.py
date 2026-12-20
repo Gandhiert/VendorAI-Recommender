@@ -160,6 +160,7 @@ _DEFAULT_ORIGINS = [
     "http://127.0.0.1:5173",
     "http://localhost:4173",
     "http://127.0.0.1:4173",
+    "https://vendor-ai-nu.vercel.app",
 ]
 _env_origins = [
     origin.strip().rstrip("/")
@@ -177,6 +178,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(Exception)
+async def _unhandled_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
+    """Pastikan error tak terduga tetap mengembalikan JSON valid di dalam layer CORS."""
+    return JSONResponse(
+        status_code=http_status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={
+            "detail": f"Terjadi kesalahan internal server ({type(exc).__name__}). Silakan coba lagi."
+        },
+    )
 
 
 def _fetch_all_vendors_from_db(db: Session) -> list[Vendor]:

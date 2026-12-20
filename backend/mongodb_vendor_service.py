@@ -11,6 +11,7 @@ Mendukung dua mode otomatis:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import re
@@ -101,21 +102,35 @@ def _build_embedding_text(doc: dict[str, Any]) -> str:
 
 
 async def _compute_embedding(text: str) -> Optional[list[float]]:
-    """Hitung vektor embedding 384-dim menggunakan FastEmbed yang sama dengan seed."""
+    """Hitung vektor embedding 384-dim memakai singleton FastEmbed yang sama dengan orchestrator."""
     global _EMBEDDER_INSTANCE
     try:
-        from app.config import get_settings  # type: ignore
-        from app.services.retrieval_service import FastEmbedQueryEmbedder  # type: ignore
+        embedder = _EMBEDDER_INSTANCE
+        if embedder is None:
+            try:
+                from app.graph.deps import get_default_dependencies  # type: ignore
 
-        if _EMBEDDER_INSTANCE is None:
+                embedder = get_default_dependencies().embedding_service
+            except Exception:  # noqa: BLE001
+                embedder = None
+
+        if embedder is None:
+            from app.config import get_settings  # type: ignore
+            from app.services.retrieval_service import FastEmbedQueryEmbedder  # type: ignore
+
             settings = get_settings()
-            _EMBEDDER_INSTANCE = FastEmbedQueryEmbedder(model_name=settings.embedding_model)
+            embedder = FastEmbedQueryEmbedder(model_name=settings.embedding_model)
 
-        vec = await _EMBEDDER_INSTANCE.embed_query(text)
+        _EMBEDDER_INSTANCE = embedder
+
+        vec = await asyncio.wait_for(embedder.embed_query(text), timeout=25.0)
         norm = math.sqrt(sum(x * x for x in vec))
         if norm > 0:
             vec = [float(x / norm) for x in vec]
         return vec
+    except asyncio.TimeoutError:
+        logger.warning("Pembuatan embedding FastEmbed melebihi 25 detik; vendor tetap disimpan tanpa embedding.")
+        return None
     except Exception as exc:  # noqa: BLE001
         logger.warning("Gagal membuat embedding FastEmbed untuk vendor baru (%s).", type(exc).__name__)
         return None
@@ -352,13 +367,21 @@ async def create_db_vendor(payload: dict[str, Any]) -> dict[str, Any]:
             detail=f"Vendor '{dup.get('nama_toko') or dup.get('id')}' sudah tersimpan di database MongoDB.",
         )
 
+    from pymongo.errors import DuplicateKeyError  # type: ignore
+
     embedding_text = _build_embedding_text(doc)
     embedding = await _compute_embedding(embedding_text)
     doc["embedding_text"] = embedding_text
     if embedding:
         doc["embedding"] = embedding
 
-    await col.insert_one(dict(doc))
+    try:
+        await col.insert_one(dict(doc))
+    except DuplicateKeyError as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_409_CONFLICT,
+            detail=f"Vendor '{doc['nama_toko']}' sudah tersimpan di database MongoDB.",
+        ) from exc
     return _serialize_vendor_doc(doc)
 
 

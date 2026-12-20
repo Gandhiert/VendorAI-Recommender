@@ -14,6 +14,7 @@ metadata. Kegagalan MongoDB sendiri tidak ditelan di sini.
 import asyncio
 import copy
 import logging
+import threading
 from typing import Any, Iterable, Mapping, Optional, Protocol
 
 from pydantic import ValidationError
@@ -35,11 +36,16 @@ class EmbeddingProvider(Protocol):
         ...
 
 
+_SHARED_FASTEMBED_MODELS: dict[str, Any] = {}
+_SHARED_FASTEMBED_LOCK = threading.Lock()
+
+
 class FastEmbedQueryEmbedder:
     """Embedding query lokal dengan model yang sama seperti saat seeding.
 
-    Model dimuat malas (lazy) dan proses embedding dijalankan di thread agar
-    tidak memblokir event loop FastAPI.
+    Model dimuat malas (lazy), di-share lintas instance per proses (hemat RAM
+    ~470 MB di container cloud), dan dijalankan di thread agar tidak memblokir
+    event loop FastAPI.
     """
 
     def __init__(self, model_name: str) -> None:
@@ -47,10 +53,20 @@ class FastEmbedQueryEmbedder:
         self._model: Any = None
 
     def _get_model(self) -> Any:
-        if self._model is None:
-            from fastembed import TextEmbedding
+        if self._model is not None:
+            return self._model
+        cached = _SHARED_FASTEMBED_MODELS.get(self._model_name)
+        if cached is not None:
+            self._model = cached
+            return self._model
+        with _SHARED_FASTEMBED_LOCK:
+            cached = _SHARED_FASTEMBED_MODELS.get(self._model_name)
+            if cached is None:
+                from fastembed import TextEmbedding
 
-            self._model = TextEmbedding(model_name=self._model_name)
+                cached = TextEmbedding(model_name=self._model_name)
+                _SHARED_FASTEMBED_MODELS[self._model_name] = cached
+            self._model = cached
         return self._model
 
     def _embed_sync(self, text: str) -> list[float]:
