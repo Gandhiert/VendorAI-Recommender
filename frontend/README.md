@@ -1,16 +1,51 @@
-# React + Vite
+# VendorAI-Recommender — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Dashboard React + Vite untuk sistem rekomendasi vendor pengadaan Firaza (Handuk, Sarung, dan Kardus). Aplikasi ini memanggil backend FastAPI melalui `VITE_API_BASE_URL`.
 
-Currently, two official plugins are available:
+## Prasyarat
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Node.js 20+ (disarankan versi LTS)
+- npm
+- Backend FastAPI yang sudah berjalan secara lokal di `http://localhost:8000`, atau URL backend produksi
 
-## React Compiler
+## Setup lokal
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Dari root repositori:
 
-## Expanding the ESLint configuration
+```bash
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Dashboard tersedia di [http://localhost:5173](http://localhost:5173).
+
+### Environment variable
+
+Salin `frontend/.env.example` menjadi `frontend/.env`, lalu sesuaikan URL backend:
+
+```env
+VITE_API_BASE_URL=http://localhost:8000
+```
+
+| Variable | Keterangan |
+| --- | --- |
+| `VITE_API_BASE_URL` | Base URL backend FastAPI. Default jika kosong: `http://localhost:8000`. |
+
+Untuk produksi di Vercel, set `VITE_API_BASE_URL` ke URL backend Railway, misalnya `https://vendorai-recommender-production.up.railway.app`.
+
+## Skrip npm
+
+| Perintah | Fungsi |
+| --- | --- |
+| `npm run dev` | Menjalankan server pengembangan Vite |
+| `npm run build` | Membuat production build ke `frontend/dist` |
+| `npm run preview` | Meninjau hasil production build secara lokal |
+| `npm run lint` | Menjalankan ESLint |
+
+## Tautan terkait
+
+- Aplikasi live: [https://vendor-ai-nu.vercel.app](https://vendor-ai-nu.vercel.app)
+- Dokumentasi API: [https://vendorai-recommender-production.up.railway.app/docs](https://vendorai-recommender-production.up.railway.app/docs)
+- Panduan setup lengkap: [`../README.md`](../README.md)
