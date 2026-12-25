@@ -1,10 +1,22 @@
 # VendorAI-Recommender — Asisten Pengadaan Firaza
 
+**Live app:** [https://vendor-ai-nu.vercel.app](https://vendor-ai-nu.vercel.app)  
+**API docs:** [https://vendorai-recommender-production.up.railway.app/docs](https://vendorai-recommender-production.up.railway.app/docs)
+
 **VendorAI-Recommender** adalah sistem rekomendasi vendor pengadaan B2B berbasis **Agentic AI** untuk proyek **Capstone Asah 2026** (studi kasus pengadaan **Firaza**: **Handuk**, **Sarung**, dan **Kardus/Packaging Hampers**).
 
-### Live Production
-- **Web Aplikasi (Vercel):** https://vendor-ai-nu.vercel.app
-- **API & Swagger UI (Railway):** https://vendorai-recommender-production.up.railway.app/docs
+---
+
+## Tangkapan Layar Dashboard
+
+Tambahkan 1–2 screenshot dashboard di bagian ini. Simpan file gambar, misalnya di `docs/screenshots/`, lalu ganti placeholder di bawah.
+
+```md
+![Dashboard rekomendasi vendor](docs/screenshots/dashboard-rekomendasi.png)
+![Halaman database vendor](docs/screenshots/dashboard-database-vendor.png)
+```
+
+> Placeholder: screenshot belum ditambahkan. Setelah file gambar tersedia, hapus blok contoh di atas dan tempel tag gambar Markdown yang sesuai.
 
 ---
 
@@ -50,6 +62,10 @@ Unified FastAPI Backend (Railway — Root Directory: /backend)
 ```text
 VendorAI-Recommender/
 ├── README.md
+├── LICENSE
+├── .github/
+│   └── workflows/
+│       └── ci.yml                           # GitHub Actions: pytest backend tanpa API key live
 ├── docs/
 │   └── TEAM_INTEGRATION_GUIDE.md
 ├── backend/                                 # FastAPI + SQLAlchemy + LangGraph Orchestrator
@@ -70,6 +86,7 @@ VendorAI-Recommender/
 │   └── tests/
 │       └── test_api.py                      # Suite pengujian otomatis (SQLite sementara + simulasi)
 └── frontend/                                # React 19 + Vite + Tailwind CSS v4 + Leaflet
+    ├── README.md
     ├── .env.example
     └── src/
         ├── App.jsx
@@ -100,10 +117,18 @@ VendorAI-Recommender/
    - `OPENROUTER_API_KEY` (atau `LLM_BASE_URL` + `LLM_API_KEY` OpenAI-compatible)
    - `GOOGLE_PLACES_API_KEY`
    - `SHIPPING_API_KEY` (`api.co.id`)
-3. Jalankan inisialisasi indeks & seeding 120 vendor dari folder `backend/`:
+3. Buat dan aktifkan virtual environment Python, lalu instal dependensi **sebelum** menjalankan skrip seed dari folder `backend/`:
    ```bash
+   python -m venv .venv
+
+   # macOS / Linux
+   source .venv/bin/activate
+
+   # Windows (PowerShell)
+   # .venv\Scripts\Activate.ps1
+
+   pip install -r backend/requirements.txt
    cd backend
-   pip install -r requirements.txt
    python scripts/init_mongodb_indexes.py
    python scripts/seed_mongodb_vectors.py
    ```
@@ -114,26 +139,57 @@ VendorAI-Recommender/
 ## Cara Menjalankan Secara Lokal
 
 ### 1. Backend (FastAPI)
+
+Gunakan **Python 3.12**. Buat dan aktifkan virtual environment **sebelum** `pip install -r requirements.txt`:
+
+```bash
+python -m venv .venv
+
+# macOS / Linux
+source .venv/bin/activate
+
+# Windows (PowerShell)
+# .venv\Scripts\Activate.ps1
+
+pip install -r backend/requirements.txt
+```
+
+Salin `backend/.env.example` menjadi `backend/.env` jika ingin mode live. Tanpa `MONGODB_URI`, backend otomatis berjalan dalam mode simulasi.
+
+Jalankan server dari root repositori:
+
 ```bash
 uvicorn backend.main:app --reload --port 8000
 ```
+
 - Swagger UI: http://localhost:8000/docs
 - Health Check: http://localhost:8000/api/health
 
 ### 2. Frontend (React + Vite)
+
 ```bash
 cd frontend
+cp .env.example .env
 npm install
 npm run dev
 ```
+
 - Dashboard: http://localhost:5173
+- Detail setup frontend: [`frontend/README.md`](frontend/README.md)
+- Variable utama: `VITE_API_BASE_URL` (default `http://localhost:8000`)
 
 ---
 
 ## Verifikasi & Pengujian
 
+Suite backend memakai SQLite sementara dan mode simulasi, sehingga bisa dijalankan tanpa API key live.
+
 ```bash
-# Automated test backend (terisolasi pada SQLite sementara & mode simulasi)
+# Aktifkan virtual environment terlebih dahulu, lalu instal pytest jika belum ada
+pip install pytest
+pytest backend/tests/test_api.py -q
+
+# Alternatif tanpa pytest
 python backend/tests/test_api.py
 
 # Lint & production build frontend
@@ -141,3 +197,11 @@ cd frontend
 npm run lint
 npm run build
 ```
+
+GitHub Actions menjalankan suite pytest backend pada setiap push dan pull request ke `main`.
+
+---
+
+## Lisensi
+
+Proyek ini dilisensikan di bawah [MIT License](LICENSE). Copyright (c) 2026 Gandhi Ert Julio.
